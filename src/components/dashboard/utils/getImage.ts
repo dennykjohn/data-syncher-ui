@@ -28,6 +28,7 @@ const IMAGE_MAP = {
   sap_odata: SAPODataIllustration,
   sap: SAPODataIllustration,
   netsuite: NetSuiteIllustration,
+  oracle_netsuite: NetSuiteIllustration,
   // File-based sources (also valid as destinations)
   sftp: SFTPIllustration,
   googledrive: GoogleDriveIllustration,

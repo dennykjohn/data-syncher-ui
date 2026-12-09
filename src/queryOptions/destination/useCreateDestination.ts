@@ -1,14 +1,17 @@
 import ServerRoutes from "@/constants/server-routes";
 import AxiosInstance from "@/lib/axios/api-client";
-import { type Destination } from "@/types/destination";
+import {
+  type DatabricksSparkJobProvisionOutcome,
+  type Destination,
+} from "@/types/destination";
 import { type ErrorResponseType } from "@/types/error";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-interface CreateDestinationResponse {
+type CreateDestinationResponse = DatabricksSparkJobProvisionOutcome & {
   message?: string;
   auth_url?: string;
-}
+};
 
 const createDestination = async (
   payload: Destination | FormData,

@@ -12,7 +12,7 @@ import {
   getAccessToken,
   getRefreshToken,
   setAuthTokens,
-} from "@/lib/auth/token-cookies";
+} from "@/lib/auth/token-store";
 import { type ErrorResponseType } from "@/types/error";
 
 export { LONG_DESTINATION_AUTH_TIMEOUT_MS };

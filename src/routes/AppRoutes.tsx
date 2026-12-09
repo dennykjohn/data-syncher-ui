@@ -3,8 +3,6 @@ import { lazy } from "react";
 import { Navigate, createBrowserRouter } from "react-router";
 
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
-import DashboardIndex from "@/components/dashboard/DashboardIndex";
-import ConnectorConfiguration from "@/components/dashboard/components/Connectors/components/NewConnector/components/ConnectorConfiguration/ConnectorConfiguration";
 import ClientRoutes from "@/constants/client-routes";
 import NotFound from "@/shared/NotFound";
 import RouteError from "@/shared/RouteError";
@@ -34,6 +32,15 @@ import {
 } from "./DestinationRoutes";
 import { AuthLayout, DashboardLayout } from "./LayoutRoutes";
 
+const DashboardIndex = lazy(
+  () => import("@/components/dashboard/DashboardIndex"),
+);
+const ConnectorConfiguration = lazy(
+  () =>
+    import(
+      "@/components/dashboard/components/Connectors/components/NewConnector/components/ConnectorConfiguration/ConnectorConfiguration"
+    ),
+);
 const Plans = lazy(
   () => import("@/components/dashboard/components/Plans/Plans"),
 );
@@ -131,7 +138,11 @@ export const router = createBrowserRouter([
           },
           {
             path: `${ClientRoutes.CONNECTORS.ROOT}/${ClientRoutes.CONNECTORS.ADD}/*`,
-            element: <NewConnector />,
+            element: (
+              <ProtectedRoute permission="can_view_connectors">
+                <NewConnector />
+              </ProtectedRoute>
+            ),
           },
           {
             path: `${ClientRoutes.CONNECTORS.ROOT}/${ClientRoutes.CONNECTORS.EDIT_CONFIGURATION}/:connectionId`,
@@ -139,7 +150,11 @@ export const router = createBrowserRouter([
           },
           {
             path: `${ClientRoutes.CONNECTORS.ROOT}/${ClientRoutes.CONNECTORS.EDIT}/:connectionId`,
-            element: <ConnectorDetails />,
+            element: (
+              <ProtectedRoute permission="can_view_connectors">
+                <ConnectorDetails />
+              </ProtectedRoute>
+            ),
             children: [
               {
                 index: true,
@@ -209,12 +224,9 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            // No dedicated permission key in API; sidebar shows Support for all authenticated users.
             path: ClientRoutes.SUPPORT,
-            element: (
-              <ProtectedRoute permission="can_access_billing">
-                <Support />
-              </ProtectedRoute>
-            ),
+            element: <Support />,
           },
           /** Start User Settings Routes */
           {
@@ -227,11 +239,19 @@ export const router = createBrowserRouter([
           },
           {
             path: `${ClientRoutes.USER_SETTINGS.ROOT}/${ClientRoutes.USER_SETTINGS.USERS}/${ClientRoutes.USER_SETTINGS.USER_ADD}`,
-            element: <UserForm mode="add" />,
+            element: (
+              <ProtectedRoute permission="can_view_users">
+                <UserForm mode="add" />
+              </ProtectedRoute>
+            ),
           },
           {
             path: `${ClientRoutes.USER_SETTINGS.ROOT}/${ClientRoutes.USER_SETTINGS.USERS}/${ClientRoutes.USER_SETTINGS.USER_EDIT}/:userId`,
-            element: <UserForm mode="edit" />,
+            element: (
+              <ProtectedRoute permission="can_view_users">
+                <UserForm mode="edit" />
+              </ProtectedRoute>
+            ),
           },
           {
             path: `${ClientRoutes.USER_SETTINGS.ROOT}/${ClientRoutes.USER_SETTINGS.PROFILE}`,
