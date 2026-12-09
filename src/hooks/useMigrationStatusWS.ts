@@ -8,7 +8,10 @@ import {
   patchActivityLogForMigration,
   resolveCompletionMessage,
 } from "@/helpers/activityLog";
-import { getWebSocketUrl } from "@/helpers/websocket";
+import {
+  getWebSocketUrl,
+  shouldReconnectAfterWebSocketClose,
+} from "@/helpers/websocket";
 import { ConnectorActivityDetailResponse } from "@/types/connectors";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -389,7 +392,7 @@ export const useMigrationStatusWS = (
       onMessage,
       onError,
       onClose,
-      shouldReconnect: (closeEvent: CloseEvent) => closeEvent.code !== 1000,
+      shouldReconnect: shouldReconnectAfterWebSocketClose,
       reconnectInterval: 3000,
       reconnectAttempts: 10,
       share: true,

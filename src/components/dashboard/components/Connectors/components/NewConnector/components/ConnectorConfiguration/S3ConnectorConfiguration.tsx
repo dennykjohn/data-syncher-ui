@@ -15,6 +15,7 @@ import { toaster } from "@/components/ui/toaster";
 import ClientRoutes from "@/constants/client-routes";
 import { dateTimeFormat } from "@/constants/common";
 import { VIEW_CONFIG } from "@/constants/view-config";
+import { extractApiErrorMessage } from "@/lib/api-error-message";
 import useCreateConnection from "@/queryOptions/connector/useCreateConnection";
 import useFetchConnectorConfig from "@/queryOptions/connector/useFetchConnectorConfig";
 import { useFetchConnectorById } from "@/queryOptions/connector/useFetchConnectorDetailsById";
@@ -345,6 +346,15 @@ const S3ConnectorConfiguration = ({
             );
           }
         },
+        onError: (err) => {
+          toaster.error({
+            title: "Could not create connector",
+            description: extractApiErrorMessage(
+              err,
+              "Source or destination authorization failed.",
+            ),
+          });
+        },
       });
     } else {
       const editPayload = {
@@ -384,6 +394,15 @@ const S3ConnectorConfiguration = ({
               `${ClientRoutes.DASHBOARD}/${ClientRoutes.CONNECTORS.ROOT}/${ClientRoutes.CONNECTORS.EDIT}/${connectionId}/${ClientRoutes.CONNECTORS.SETTINGS}`,
             );
           }
+        },
+        onError: (err) => {
+          toaster.error({
+            title: "Could not update connector",
+            description: extractApiErrorMessage(
+              err,
+              "Source or destination authorization failed.",
+            ),
+          });
         },
       });
     }
@@ -614,6 +633,15 @@ const S3ConnectorConfiguration = ({
                     `${ClientRoutes.DASHBOARD}/${ClientRoutes.CONNECTORS.ROOT}`,
                   );
                 },
+                onError: (err) => {
+                  toaster.error({
+                    title: "Could not create connector",
+                    description: extractApiErrorMessage(
+                      err,
+                      "Source or destination authorization failed.",
+                    ),
+                  });
+                },
               },
             );
           }}
@@ -743,6 +771,15 @@ const S3ConnectorConfiguration = ({
                     navigate(
                       `${ClientRoutes.DASHBOARD}/${ClientRoutes.CONNECTORS.ROOT}/${ClientRoutes.CONNECTORS.EDIT}/${connectionId}/${ClientRoutes.CONNECTORS.SETTINGS}`,
                     );
+                  },
+                  onError: (err) => {
+                    toaster.error({
+                      title: "Could not update connector",
+                      description: extractApiErrorMessage(
+                        err,
+                        "Source or destination authorization failed.",
+                      ),
+                    });
                   },
                 },
               );

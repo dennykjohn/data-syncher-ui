@@ -2,7 +2,10 @@ import { useCallback } from "react";
 
 import useWebSocket from "react-use-websocket";
 
-import { getWebSocketUrl } from "@/helpers/websocket";
+import {
+  getWebSocketUrl,
+  shouldReconnectAfterWebSocketClose,
+} from "@/helpers/websocket";
 import {
   patchPipelineLatestRunStatusInCache,
   pipelineRunQueryKey,
@@ -106,7 +109,7 @@ export function usePipelineRunWS(
 
   useWebSocket(pipelineId && runId ? getSocketUrl : null, {
     onMessage,
-    shouldReconnect: (closeEvent) => closeEvent.code !== 1000,
+    shouldReconnect: shouldReconnectAfterWebSocketClose,
     reconnectInterval: 3000,
     reconnectAttempts: 10,
     share: true,

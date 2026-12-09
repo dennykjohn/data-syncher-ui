@@ -1,5 +1,25 @@
 import { getAccessToken as getStoredAccessToken } from "@/lib/auth/token-cookies";
 
+/** Normal closure — do not reconnect. */
+export const WS_CLOSE_NORMAL = 1000;
+/** Django Channels: JWT/DRF token missing or invalid. */
+export const WS_CLOSE_UNAUTHENTICATED = 4401;
+/** Django Channels: user lacks access to the scoped resource. */
+export const WS_CLOSE_FORBIDDEN = 4403;
+
+const WS_TERMINAL_CLOSE_CODES = new Set<number>([
+  WS_CLOSE_NORMAL,
+  WS_CLOSE_UNAUTHENTICATED,
+  WS_CLOSE_FORBIDDEN,
+]);
+
+/** Reconnect only for transient network/server closes (not auth/tenant denials). */
+export function shouldReconnectAfterWebSocketClose(
+  closeEvent: CloseEvent,
+): boolean {
+  return !WS_TERMINAL_CLOSE_CODES.has(closeEvent.code);
+}
+
 export const getAccessToken = (): string | null => {
   return getStoredAccessToken();
 };

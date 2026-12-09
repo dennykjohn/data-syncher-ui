@@ -25,6 +25,7 @@ import { IoMdArrowBack } from "react-icons/io";
 import { MdOutlineSave } from "react-icons/md";
 
 import { PasswordInput } from "@/components/ui/password-input";
+import useFetchPlatformRegions from "@/queryOptions/platform/useFetchPlatformRegions";
 import { type FieldConfig, type KeyPair } from "@/types/form";
 
 import KeyPairGenerator from "./KeyPairGenerator";
@@ -84,6 +85,15 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
   rightButtons,
   onValuesChange,
 }) => {
+  const normalizedDestName = (destinationName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const isDataLakeDestination = normalizedDestName === "datalake";
+  const { data: platformRegions = [] } = useFetchPlatformRegions(
+    "azure",
+    isDataLakeDestination,
+  );
+
   const isSchemaVisible = (
     field: FieldConfig,
     current: Record<string, string>,
@@ -422,6 +432,23 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
   ]);
 
   const renderInput = (field: FieldConfig) => {
+    let resolvedField = field;
+    if (
+      field.name === "azure_region" &&
+      isDataLakeDestination &&
+      platformRegions.length > 0
+    ) {
+      resolvedField = {
+        ...field,
+        type: "ChoiceField",
+        choices: platformRegions.map((r) => ({
+          display: r.label,
+          value: r.region,
+        })),
+      };
+    }
+    field = resolvedField;
+
     let inputType = "text";
 
     if (field.type === "DateField") {

@@ -1,6 +1,9 @@
 import useWebSocket from "react-use-websocket";
 
-import { getWebSocketUrl } from "@/helpers/websocket";
+import {
+  getWebSocketUrl,
+  shouldReconnectAfterWebSocketClose,
+} from "@/helpers/websocket";
 import { ConnectorSelectedTable } from "@/types/connectors";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -140,7 +143,7 @@ export const useConnectionTableStatusWS = (connectionId: number | null) => {
       );
     },
     onClose: () => {},
-    shouldReconnect: (closeEvent) => closeEvent.code !== 1000,
+    shouldReconnect: shouldReconnectAfterWebSocketClose,
     reconnectInterval: 3000,
     reconnectAttempts: 10,
     share: true,

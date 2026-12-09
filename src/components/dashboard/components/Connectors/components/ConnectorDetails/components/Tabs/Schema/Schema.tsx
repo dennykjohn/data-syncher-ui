@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ActionBar,
@@ -8,6 +8,7 @@ import {
   Flex,
   For,
   Grid,
+  IconButton,
   Image,
   Input,
   InputGroup,
@@ -22,7 +23,7 @@ import { IoMdPlay } from "react-icons/io";
 import { IoCaretDownSharp } from "react-icons/io5";
 import { MdSearch } from "react-icons/md";
 import { SlRefresh } from "react-icons/sl";
-import { TbDelta } from "react-icons/tb";
+import { TbDelta, TbTransform } from "react-icons/tb";
 
 import { useOutletContext } from "react-router";
 
@@ -54,6 +55,16 @@ import SAPODataSchema from "./SAPODataSchema";
 import { isConnectorTableMarkedSelected } from "./schemaSelection";
 import { useIsMutating } from "@tanstack/react-query";
 
+const FileExportTransformModal = lazy(
+  () =>
+    import(
+      "../ReverseSchema/components/FileExportSchema/FileExportTransformModal"
+    ),
+);
+
+const normalizeConnectorSourceName = (name?: string | null) =>
+  (name ?? "").toLowerCase().replace(/[\s\-.]/g, "");
+
 interface TableRowProps {
   item: ConnectorTable;
   index: number;
@@ -75,6 +86,9 @@ interface TableRowProps {
   batchName?: string | null;
   /** Tables assigned to a batch are treated as selected but cannot be unchecked here. */
   selectionLocked?: boolean;
+  showRoutineAction?: boolean;
+  hasActiveRoutine?: boolean;
+  onOpenRoutine?: () => void;
 }
 const TableRow = ({
   item,
@@ -93,6 +107,9 @@ const TableRow = ({
   onRefresh,
   batchName,
   selectionLocked = false,
+  showRoutineAction = false,
+  hasActiveRoutine = false,
+  onOpenRoutine,
 }: TableRowProps) => {
   const { table } = item;
   const isEven = index % 2 === 0;
@@ -208,6 +225,25 @@ const TableRow = ({
         </Box>
 
         <Flex gap={6} alignItems="center" justifySelf="end">
+          {showRoutineAction && (
+            <Flex justifyContent="center" minW="40px">
+              <Tooltip content="Python routine">
+                <IconButton
+                  size="xs"
+                  variant={hasActiveRoutine ? "subtle" : "ghost"}
+                  colorPalette="brand"
+                  color={hasActiveRoutine ? undefined : "gray.400"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenRoutine?.();
+                  }}
+                  aria-label="Python routine"
+                >
+                  <TbTransform />
+                </IconButton>
+              </Tooltip>
+            </Flex>
+          )}
           <Flex justifyContent="center" minW="40px">
             {item.is_delta && (
               <TbDelta color="#2563EB" size={18} title="Delta Table" />
@@ -333,12 +369,35 @@ const BatchSchema = () => {
   const context = useOutletContext<Connector>();
   const [shouldShowDisabledState, setShouldShowDisabledState] = useState(false);
   const { disable_update_schema } = context;
+  const isNetSuiteSource =
+    normalizeConnectorSourceName(context.source_name) === "netsuite";
+  const [routineModalOpen, setRoutineModalOpen] = useState(false);
+  const [routineTableName, setRoutineTableName] = useState<string | null>(null);
 
   const { data: allTableData, isLoading: isAllTableListLoading } =
     useFetchConnectorTableById(context.connection_id);
 
+  const { data: routineTableFields } = useFetchTableFields(
+    context.connection_id,
+    routineTableName ?? "",
+    routineModalOpen && !!routineTableName,
+  );
+
   const AllTableList = allTableData?.tables;
   const itemsPerPage = allTableData?.pagination_limit;
+
+  const activeRoutineTableItem = useMemo(() => {
+    if (!routineTableName) return null;
+    const base = AllTableList?.find((row) => row.table === routineTableName);
+    if (!base) return null;
+    if (routineTableFields?.table_fields) {
+      return {
+        ...base,
+        table_fields: routineTableFields.table_fields,
+      };
+    }
+    return base;
+  }, [AllTableList, routineTableFields, routineTableName]);
 
   const { data: batchesData } = useFetchBatches(context.connection_id);
 
@@ -826,6 +885,11 @@ const BatchSchema = () => {
               Table Names
             </Text>
             <Flex gap={6} alignItems="center">
+              {isNetSuiteSource && (
+                <Text fontSize="sm" fontWeight="semibold" minW="40px">
+                  Routine
+                </Text>
+              )}
               <Text fontSize="sm" fontWeight="semibold" minW="40px">
                 Delta
               </Text>
@@ -903,6 +967,15 @@ const BatchSchema = () => {
                       shouldLockAllRefreshes={shouldLockAllRefreshes}
                       tableStatusData={tableStatusData}
                       batchName={batchName}
+                      showRoutineAction={isNetSuiteSource}
+                      hasActiveRoutine={
+                        !!item.transform_summary?.is_active ||
+                        !!item.transform_summary?.has_script
+                      }
+                      onOpenRoutine={() => {
+                        setRoutineTableName(table);
+                        setRoutineModalOpen(true);
+                      }}
                       onRefresh={() => {
                         setShouldShowDisabledState(true);
                         delete refreshHasSeenInProgressRef.current[table];
@@ -984,6 +1057,22 @@ const BatchSchema = () => {
           </ActionBar.Positioner>
         </Portal>
       </ActionBar.Root>
+
+      {isNetSuiteSource && routineModalOpen && activeRoutineTableItem && (
+        <Suspense fallback={null}>
+          <FileExportTransformModal
+            open={routineModalOpen}
+            onClose={() => {
+              setRoutineModalOpen(false);
+              setRoutineTableName(null);
+            }}
+            connectionId={context.connection_id}
+            tableItem={activeRoutineTableItem}
+            sourceLabel="NetSuite"
+            destinationLabel={context.destination_name || "destination"}
+          />
+        </Suspense>
+      )}
     </Flex>
   );
 };

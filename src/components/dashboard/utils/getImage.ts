@@ -4,6 +4,7 @@ import DataBricksIllustration from "@/assets/images/databricks.svg";
 import GoogleDriveIllustration from "@/assets/images/google-drive.svg";
 import GoogleReviewIllustration from "@/assets/images/google-review.svg";
 import MicrosoftDynamicsIllustration from "@/assets/images/ms-dynamics.svg";
+import NetSuiteIllustration from "@/assets/images/netsuite.svg";
 import PostgreSQLIllustration from "@/assets/images/postgres.svg";
 import SalesforceSandboxIllustration from "@/assets/images/salesforce-sandbox.svg";
 import SalesForceIllustration from "@/assets/images/salesforce.svg";
@@ -26,6 +27,7 @@ const IMAGE_MAP = {
   sapodata: SAPODataIllustration,
   sap_odata: SAPODataIllustration,
   sap: SAPODataIllustration,
+  netsuite: NetSuiteIllustration,
   // File-based sources (also valid as destinations)
   sftp: SFTPIllustration,
   googledrive: GoogleDriveIllustration,
@@ -77,6 +79,7 @@ export const getSourceImage = (name: string, fallback?: string): string => {
     sharepoint: SharepointIllustration,
     sapodata: SAPODataIllustration,
     sap: SAPODataIllustration,
+    netsuite: NetSuiteIllustration,
   };
 
   for (const [key, image] of Object.entries(partialMatches)) {

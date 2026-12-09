@@ -23,5 +23,8 @@ export const isDynamicsDataLakePair = (
 ) => {
   const src = (sourceName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const dst = (destinationName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return src.includes("microsoftdynamics365") && dst === "datalake";
+  return (
+    src.includes("microsoftdynamics365") &&
+    (dst === "datalake" || dst === "azuredatalakestorage" || dst === "adls")
+  );
 };

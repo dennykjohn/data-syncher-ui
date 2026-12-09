@@ -2,7 +2,10 @@ import { useCallback, useMemo } from "react";
 
 import useWebSocket from "react-use-websocket";
 
-import { getWebSocketUrl } from "@/helpers/websocket";
+import {
+  getWebSocketUrl,
+  shouldReconnectAfterWebSocketClose,
+} from "@/helpers/websocket";
 import { patchPipelineLatestRunStatusDirect } from "@/queryOptions/pipeline/usePipeline";
 import { type PipelineRunStatus } from "@/types/pipeline";
 
@@ -54,7 +57,7 @@ export const useCompanyPipelineStatusWS = (cmpId: number | null) => {
   const options = useMemo(
     () => ({
       onMessage,
-      shouldReconnect: (closeEvent: CloseEvent) => closeEvent.code !== 1000,
+      shouldReconnect: shouldReconnectAfterWebSocketClose,
       reconnectInterval: 3000,
       reconnectAttempts: 10,
       share: true,

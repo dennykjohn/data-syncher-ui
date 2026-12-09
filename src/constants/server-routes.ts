@@ -21,6 +21,10 @@ const ServerRoutes = {
     listMasterSources: () => "source/all/",
     checkKeyPair: () => "src-check-key-pair/",
   },
+  platform: {
+    regions: (cloud = "azure") =>
+      `platform/regions/?cloud=${encodeURIComponent(cloud)}`,
+  },
   destination: {
     listMasterDestinations: () => "destinations/all/",
     selectDestination: () => "destinations/select-destination/",

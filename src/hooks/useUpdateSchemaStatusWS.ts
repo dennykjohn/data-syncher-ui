@@ -1,6 +1,9 @@
 import useWebSocket from "react-use-websocket";
 
-import { getWebSocketUrl } from "@/helpers/websocket";
+import {
+  getWebSocketUrl,
+  shouldReconnectAfterWebSocketClose,
+} from "@/helpers/websocket";
 import { SchemaStatusResponse } from "@/types/connectors";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,7 +88,7 @@ export const useUpdateSchemaStatusWS = (connectionId: number | null) => {
       );
     },
     onClose: () => {},
-    shouldReconnect: () => true,
+    shouldReconnect: shouldReconnectAfterWebSocketClose,
     reconnectInterval: 3000,
     reconnectAttempts: 10,
     share: true,

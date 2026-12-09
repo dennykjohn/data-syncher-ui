@@ -70,6 +70,8 @@ interface FileExportTransformModalProps {
   onClose: () => void;
   connectionId: number;
   tableItem: ConnectorTable;
+  sourceLabel?: string;
+  destinationLabel?: string;
   onTargetFieldsChange?: (
     _tableName: string,
     _targetFields: Record<string, TargetFieldMeta>,
@@ -91,6 +93,8 @@ const FileExportTransformModal = ({
   onClose,
   connectionId,
   tableItem,
+  sourceLabel = "Snowflake",
+  destinationLabel = "SharePoint",
   onTargetFieldsChange,
 }: FileExportTransformModalProps) => {
   const queryClient = useQueryClient();
@@ -674,7 +678,7 @@ const FileExportTransformModal = ({
         "message" in err &&
         typeof (err as { message?: string }).message === "string"
           ? (err as { message: string }).message
-          : "Dry run failed. Check Snowflake connectivity and your transform script.";
+          : `Dry run failed. Check ${sourceLabel} connectivity and your transform script.`;
       toaster.error({
         title: "Dry run failed",
         description: message,
@@ -694,6 +698,7 @@ const FileExportTransformModal = ({
     scriptText,
     tableItem.selected_fields,
     tableItem.table,
+    sourceLabel,
   ]);
 
   useEffect(() => {
@@ -987,8 +992,9 @@ const FileExportTransformModal = ({
                           Apply routine
                         </Text>
                         <Text fontSize="2xs" color="gray.500">
-                          Turn on to write or upload a Python routine for
-                          Snowflake extract. When off, data exports directly.
+                          Turn on to write or upload a Python routine for{" "}
+                          {sourceLabel} extract. When off, data exports
+                          directly.
                         </Text>
                       </Flex>
                       <Switch.Root
@@ -1073,8 +1079,8 @@ const FileExportTransformModal = ({
                           Transform routine is disabled
                         </Text>
                         <Text fontSize="xs" color="gray.500">
-                          Snowflake extract rows will be written to SharePoint
-                          without transformation. Turn on{" "}
+                          {sourceLabel} extract rows will be written to{" "}
+                          {destinationLabel} without transformation. Turn on{" "}
                           <strong>Apply routine</strong> above to customize.
                         </Text>
                       </Box>
@@ -1098,7 +1104,7 @@ const FileExportTransformModal = ({
                     >
                       <Flex align="center" gap={2} flexWrap="wrap">
                         <Badge size="sm" variant="outline" colorPalette="gray">
-                          Snowflake sample: {DEFAULT_DRY_RUN_ROWS} rows
+                          {sourceLabel} sample: {DEFAULT_DRY_RUN_ROWS} rows
                         </Badge>
                         {dryRunResult && (
                           <>
@@ -1231,7 +1237,7 @@ const FileExportTransformModal = ({
 
                         {inputPreviewRows.length > 0 && (
                           <FileExportPreviewTable
-                            title="Input Sample (Snowflake Extract)"
+                            title={`Input Sample (${sourceLabel} Extract)`}
                             rows={inputPreviewRows}
                             maxH={
                               outputPreviewRows.length > 0 ? "220px" : undefined
@@ -1278,8 +1284,8 @@ const FileExportTransformModal = ({
                         </Text>
                         <Text fontSize="xs" color="gray.500">
                           Click <strong>Run dry run</strong> above to test your
-                          transformation routine against sample data from
-                          Snowflake.
+                          transformation routine against sample data from{" "}
+                          {sourceLabel}.
                         </Text>
                       </Box>
                     )}

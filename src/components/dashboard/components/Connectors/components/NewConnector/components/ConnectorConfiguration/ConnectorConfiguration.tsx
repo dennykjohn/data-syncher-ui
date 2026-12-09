@@ -12,6 +12,7 @@ import { toaster } from "@/components/ui/toaster";
 import ClientRoutes from "@/constants/client-routes";
 import { dateTimeFormat } from "@/constants/common";
 import { VIEW_CONFIG } from "@/constants/view-config";
+import { extractApiErrorMessage } from "@/lib/api-error-message";
 import useCreateConnection from "@/queryOptions/connector/useCreateConnection";
 import useFetchConnectorConfig from "@/queryOptions/connector/useFetchConnectorConfig";
 import { useFetchConnectorById } from "@/queryOptions/connector/useFetchConnectorDetailsById";
@@ -122,6 +123,31 @@ const GenericConnectorConfiguration = ({
   const { mutate: createConnection, isPending: isCreateConnectorPending } =
     useCreateConnection(state?.source || "");
 
+  const sourceName = state?.source || connectorData?.source_name || "";
+
+  const connectorAuthErrorToast = (
+    err: unknown,
+    action: "create" | "update",
+  ) => {
+    const description = extractApiErrorMessage(
+      err,
+      "Source or destination authorization failed.",
+    );
+    const destinationFailed = /destination authorization failed/i.test(
+      description,
+    );
+    const dynamicsSource = /dynamics|microsoft\s*365/i.test(sourceName);
+    const title =
+      destinationFailed && dynamicsSource
+        ? "Snowflake destination check failed"
+        : destinationFailed
+          ? "Destination authorization failed"
+          : action === "create"
+            ? "Could not create connector"
+            : "Could not update connector";
+    toaster.error({ title, description });
+  };
+
   const handleFormSubmit = (values: Record<string, string>) => {
     const destinationSchema = resolveDestinationSchema(
       values,
@@ -152,6 +178,7 @@ const GenericConnectorConfiguration = ({
               );
             }
           },
+          onError: (err) => connectorAuthErrorToast(err, "create"),
         },
       );
     } else {
@@ -175,13 +202,11 @@ const GenericConnectorConfiguration = ({
               );
             }
           },
+          onError: (err) => connectorAuthErrorToast(err, "update"),
         },
       );
     }
   };
-
-  // Determine the source name
-  const sourceName = state?.source || connectorData?.source_name || "";
 
   // Get the schema fields
   const schemaFields =
