@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
   Box,
@@ -15,6 +15,11 @@ import { GoPlus } from "react-icons/go";
 import { AxiosError } from "axios";
 
 import { toaster } from "@/components/ui/toaster";
+import {
+  MAX_TABLES_PER_BATCH,
+  batchCapacityRemaining,
+  canAssignTablesToBatch,
+} from "@/constants/batches";
 import { useAddTablesToBatch } from "@/queryOptions/connector/schema/useBatches";
 import {
   type AssignTablesErrorResponse,
@@ -30,6 +35,7 @@ interface BatchPickerModalProps {
   connectionId: number;
   tables: string[];
   batches: MigrationBatch[];
+  onRequestOrganize?: (_tableNames: string[]) => void;
 }
 
 const BatchPickerModal = ({
@@ -38,14 +44,32 @@ const BatchPickerModal = ({
   connectionId,
   tables,
   batches,
+  onRequestOrganize,
 }: BatchPickerModalProps) => {
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const { mutate: addTables, isPending } = useAddTablesToBatch(connectionId);
 
+  const exceedsBatchCap = tables.length > MAX_TABLES_PER_BATCH;
+
+  const selectedBatch = useMemo(
+    () => batches.find((b) => b.id === selectedBatchId) ?? null,
+    [batches, selectedBatchId],
+  );
+
+  const canAssignSelected = useMemo(() => {
+    if (!selectedBatch || tables.length === 0 || exceedsBatchCap) return false;
+    return canAssignTablesToBatch(selectedBatch, tables.length);
+  }, [selectedBatch, tables.length, exceedsBatchCap]);
+
   const handleAssign = () => {
     if (!selectedBatchId || tables.length === 0) return;
+    if (exceedsBatchCap) {
+      onRequestOrganize?.(tables);
+      return;
+    }
+    if (!canAssignSelected) return;
 
     addTables(
       { batchId: selectedBatchId, payload: { tables } },
@@ -61,7 +85,8 @@ const BatchPickerModal = ({
         },
         onError: (err: unknown) => {
           const axiosErr = err as AxiosError<AssignTablesErrorResponse>;
-          const conflicts = axiosErr?.response?.data?.conflicts;
+          const data = axiosErr?.response?.data;
+          const conflicts = data?.conflicts;
           if (axiosErr?.response?.status === 409 && conflicts?.length) {
             toaster.error({
               title: "Some tables already belong to a batch",
@@ -71,11 +96,57 @@ const BatchPickerModal = ({
             });
             return;
           }
+          if (axiosErr?.response?.status === 400 && data?.max_per_batch) {
+            toaster.error({
+              title: "Batch is full",
+              description:
+                data.error ?? `Maximum ${data.max_per_batch} tables per batch.`,
+            });
+            return;
+          }
           toaster.error({ title: "Could not move tables" });
         },
       },
     );
   };
+
+  if (exceedsBatchCap && open && !isCreateOpen) {
+    return (
+      <Dialog.Root lazyMount open={open} size="md">
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>Too many tables for one batch</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body>
+                <Text fontSize="sm" color="gray.700">
+                  {tables.length} tables selected. Each batch holds at most{" "}
+                  {MAX_TABLES_PER_BATCH}. Use organize into batches to split
+                  them automatically.
+                </Text>
+              </Dialog.Body>
+              <Dialog.Footer>
+                <Button variant="outline" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button
+                  colorPalette="brand"
+                  onClick={() => {
+                    onRequestOrganize?.(tables);
+                    onClose();
+                  }}
+                >
+                  Organize into batches
+                </Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+    );
+  }
 
   return (
     <>
@@ -108,6 +179,8 @@ const BatchPickerModal = ({
 
                   {batches.map((batch) => {
                     const isSelected = selectedBatchId === batch.id;
+                    const remaining = batchCapacityRemaining(batch);
+                    const fits = canAssignTablesToBatch(batch, tables.length);
                     return (
                       <Box
                         key={batch.id}
@@ -120,6 +193,7 @@ const BatchPickerModal = ({
                         borderWidth={1}
                         borderColor={isSelected ? "brand.500" : "gray.300"}
                         bgColor={isSelected ? "brand.50" : "white"}
+                        opacity={fits ? 1 : 0.65}
                         _hover={{ borderColor: "brand.500" }}
                         cursor="pointer"
                       >
@@ -134,9 +208,15 @@ const BatchPickerModal = ({
                             </Text>
                             <Text fontSize="xs" color="gray.600">
                               {frequencyLabel(batch.time_frequency)} ·{" "}
-                              {batch.execution_order} · {batch.table_count}{" "}
-                              tables
+                              {batch.execution_order} · {batch.table_count ?? 0}{" "}
+                              / {MAX_TABLES_PER_BATCH} tables
                             </Text>
+                            {!fits && tables.length > 0 && (
+                              <Text fontSize="xs" color="orange.700">
+                                Need {tables.length} slots, {remaining} left —
+                                use Organize into batches
+                              </Text>
+                            )}
                           </Flex>
                           {batch.status === "paused" && (
                             <Text
@@ -156,7 +236,14 @@ const BatchPickerModal = ({
                     variant="outline"
                     size="sm"
                     mt={2}
-                    onClick={() => setIsCreateOpen(true)}
+                    onClick={() => {
+                      if (tables.length > MAX_TABLES_PER_BATCH) {
+                        onRequestOrganize?.(tables);
+                        onClose();
+                        return;
+                      }
+                      setIsCreateOpen(true);
+                    }}
                   >
                     <GoPlus />
                     Create New Batch
@@ -172,7 +259,7 @@ const BatchPickerModal = ({
                 <Button
                   colorPalette="brand"
                   loading={isPending}
-                  disabled={!selectedBatchId}
+                  disabled={!canAssignSelected}
                   onClick={handleAssign}
                 >
                   Move here
@@ -192,6 +279,7 @@ const BatchPickerModal = ({
         connectionId={connectionId}
         defaultName={`Batch ${batches.length + 1}`}
         tablesToAssign={tables}
+        onRequestOrganize={onRequestOrganize}
         onCreated={() => {
           setIsCreateOpen(false);
           onClose();

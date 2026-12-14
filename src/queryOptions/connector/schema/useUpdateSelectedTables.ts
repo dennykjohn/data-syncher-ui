@@ -1,3 +1,7 @@
+import {
+  SAVE_SELECTION_CHUNK_SIZE,
+  chunkTableNames,
+} from "@/constants/batches";
 import ServerRoutes from "@/constants/server-routes";
 import AxiosInstance from "@/lib/axios/api-client";
 import {
@@ -71,7 +75,7 @@ type UpdateSelectedTablesPayload = {
   >;
 };
 
-const updateSelectedTables = (
+export const updateSelectedTables = (
   connectorId: number,
   payload: UpdateSelectedTablesPayload,
 ) =>
@@ -80,12 +84,49 @@ const updateSelectedTables = (
     payload,
   );
 
+/** Full replacement API — send cumulative slices so the final POST matches the full selection. */
+export async function updateSelectedTablesChunked(
+  connectorId: number,
+  payload: UpdateSelectedTablesPayload,
+): Promise<Awaited<ReturnType<typeof updateSelectedTables>>> {
+  const tables = payload.selected_tables ?? [];
+  if (tables.length <= SAVE_SELECTION_CHUNK_SIZE) {
+    return updateSelectedTables(connectorId, payload);
+  }
+
+  const chunks = chunkTableNames(tables, SAVE_SELECTION_CHUNK_SIZE);
+  let cumulative: string[] = [];
+  let lastResponse: Awaited<ReturnType<typeof updateSelectedTables>> | null =
+    null;
+
+  for (let i = 0; i < chunks.length; i++) {
+    cumulative = [...cumulative, ...chunks[i]];
+    const isLast = i === chunks.length - 1;
+    lastResponse = await updateSelectedTables(connectorId, {
+      ...payload,
+      selected_tables: cumulative,
+      ...(isLast
+        ? {}
+        : {
+            truncate_flags: undefined,
+            table_export_settings: undefined,
+            output_file_names: undefined,
+          }),
+    });
+  }
+
+  if (!lastResponse) {
+    return updateSelectedTables(connectorId, payload);
+  }
+  return lastResponse;
+}
+
 const useUpdateSelectedTables = ({ connectorId }: { connectorId: number }) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (payload: UpdateSelectedTablesPayload) =>
-      updateSelectedTables(connectorId, payload),
+      updateSelectedTablesChunked(connectorId, payload),
 
     onSuccess: async () => {
       // Wait for refetch to complete before resolving

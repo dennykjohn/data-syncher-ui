@@ -12,6 +12,7 @@ import {
   Image,
   Input,
   InputGroup,
+  Menu,
   Portal,
   Skeleton,
   Text,
@@ -32,6 +33,7 @@ import Pagination from "@/components/shared/Pagination";
 import LoadingSpinner from "@/components/shared/Spinner";
 import { toaster } from "@/components/ui/toaster";
 import { Tooltip } from "@/components/ui/tooltip";
+import { MAX_TABLES_PER_BATCH } from "@/constants/batches";
 import { queryClient } from "@/lib/react-query-client";
 import { useFetchBatches } from "@/queryOptions/connector/schema/useBatches";
 import useFetchConnectorTableById from "@/queryOptions/connector/schema/useFetchTable";
@@ -53,6 +55,7 @@ import Actions from "./Actions";
 import BatchGroupedPanel from "./Batches/BatchGroupedPanel";
 import SAPODataSchema from "./SAPODataSchema";
 import { isConnectorTableMarkedSelected } from "./schemaSelection";
+import { sortTableFieldEntries } from "./utils/schemaFieldOrder";
 import { useIsMutating } from "@tanstack/react-query";
 
 const FileExportTransformModal = lazy(
@@ -120,6 +123,15 @@ const TableRow = ({
     connectionId,
     table,
     isExpanded,
+  );
+
+  const orderedFields = useMemo(
+    () =>
+      sortTableFieldEntries(
+        tableFieldsData?.table_fields,
+        tableFieldsData?.primary_keys,
+      ),
+    [tableFieldsData?.table_fields, tableFieldsData?.primary_keys],
   );
 
   const isThisTableReloading =
@@ -197,29 +209,31 @@ const TableRow = ({
 
           {isExpanded && (
             <Flex direction="column" gap={2} mt={2}>
-              {tableFieldsData?.table_fields &&
-                Object.entries(tableFieldsData.table_fields).map(
-                  ([field, fieldInfo]) => {
-                    const dataType =
-                      typeof fieldInfo === "string"
-                        ? fieldInfo
-                        : (fieldInfo as { data_type?: string }).data_type ||
-                          "unknown";
+              {orderedFields.length > 0 &&
+                orderedFields.map(([field, fieldInfo]) => {
+                  const dataType =
+                    typeof fieldInfo === "string"
+                      ? fieldInfo
+                      : (fieldInfo as { data_type?: string }).data_type ||
+                        "unknown";
 
-                    const isPK = isPrimaryKey(field, fieldInfo);
+                  const isPK = isPrimaryKey(
+                    field,
+                    fieldInfo,
+                    tableFieldsData?.primary_keys,
+                  );
 
-                    return (
-                      <Flex key={field} gap={2} alignItems="center">
-                        {isPK && <Text color="yellow.600">🔑</Text>}
-                        <Text fontSize="sm">{field}</Text>
-                        <Text color="gray.500">:</Text>
-                        <Text fontSize="sm" color="gray.600">
-                          {dataType}
-                        </Text>
-                      </Flex>
-                    );
-                  },
-                )}
+                  return (
+                    <Flex key={field} gap={2} alignItems="center">
+                      {isPK && <Text color="yellow.600">🔑</Text>}
+                      <Text fontSize="sm">{field}</Text>
+                      <Text color="gray.500">:</Text>
+                      <Text fontSize="sm" color="gray.600">
+                        {dataType}
+                      </Text>
+                    </Flex>
+                  );
+                })}
             </Flex>
           )}
         </Box>
@@ -485,6 +499,14 @@ const BatchSchema = () => {
       ) || [];
     return filtered;
   }, [AllTableList, searchQuery]);
+
+  const selectableTables = useMemo(
+    () =>
+      filteredTables.filter(
+        (t) => !tableToBatchName.has(t.table.toLowerCase()),
+      ),
+    [filteredTables, tableToBatchName],
+  );
 
   const {
     currentData: paginatedTables,
@@ -763,6 +785,53 @@ const BatchSchema = () => {
     return new Set(effectiveSelectedRows.map((t) => t.table.toLowerCase()));
   }, [effectiveSelectedRows]);
 
+  const mergeSelectableIntoSelection = (rows: ConnectorTable[]) => {
+    if (rows.length === 0) return;
+    setHasLocalSelectionEdits(true);
+    setUserCheckedTables((prev: ConnectorTable[]) => {
+      const base = beganLocalSelectionRef.current ? prev : checkedTables;
+      beganLocalSelectionRef.current = true;
+      const map = new Map(base.map((t) => [t.table.toLowerCase(), t]));
+      for (const row of rows) {
+        map.set(row.table.toLowerCase(), row);
+      }
+      return Array.from(map.values()).sort(
+        (a, b) => (a.sequence ?? 0) - (b.sequence ?? 0),
+      );
+    });
+  };
+
+  const selectAllOnPage = () => {
+    mergeSelectableIntoSelection(
+      paginatedTables.filter(
+        (t) => !tableToBatchName.has(t.table.toLowerCase()),
+      ),
+    );
+  };
+
+  const selectAllMatchingSearch = () => {
+    mergeSelectableIntoSelection(selectableTables);
+  };
+
+  const deselectAllMatchingSearch = () => {
+    const removable = new Set(
+      selectableTables.map((t) => t.table.toLowerCase()),
+    );
+    if (removable.size === 0) return;
+    setHasLocalSelectionEdits(true);
+    setUserCheckedTables((prev: ConnectorTable[]) => {
+      const base = beganLocalSelectionRef.current ? prev : checkedTables;
+      beganLocalSelectionRef.current = true;
+      return base.filter((t) => !removable.has(t.table.toLowerCase()));
+    });
+  };
+
+  const selectableSelectedCount = useMemo(() => {
+    return selectableTables.filter((t) =>
+      effectiveSelectedKeys.has(t.table.toLowerCase()),
+    ).length;
+  }, [selectableTables, effectiveSelectedKeys]);
+
   const hasCheckedTablesChanged = useMemo(() => {
     return (
       userCheckedTables.length !== copyOfInitialCheckedTables.length ||
@@ -817,6 +886,17 @@ const BatchSchema = () => {
             });
           }
 
+          const unassignedAfterSave = savedTables.filter(
+            (t) => !tableToBatchName.has(t.table.toLowerCase()),
+          ).length;
+          if (unassignedAfterSave > MAX_TABLES_PER_BATCH) {
+            toaster.info({
+              title: `${unassignedAfterSave} tables saved and unassigned`,
+              description:
+                "Use Organize into batches on the right to split them (150 per batch).",
+            });
+          }
+
           shouldSkipUpdateRef.current = true;
           setCopyOfInitialCheckedTables(savedTables);
           setUserCheckedTables(savedTables);
@@ -862,6 +942,23 @@ const BatchSchema = () => {
             add them to a batch.
           </Text>
         )}
+        {selectableTables.length > 0 &&
+          selectableSelectedCount >= selectableTables.length && (
+            <Flex alignItems="center" gap={2} flexWrap="wrap">
+              <Text fontSize="xs" color="brand.700">
+                {selectableSelectedCount} table
+                {selectableSelectedCount === 1 ? "" : "s"} selected
+                {searchQuery ? ` matching “${searchQuery.trim()}”` : ""}
+              </Text>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={deselectAllMatchingSearch}
+              >
+                Clear
+              </Button>
+            </Flex>
+          )}
       </Flex>
       <Grid templateColumns="1fr 1fr" gap={4} alignItems="stretch">
         <Flex
@@ -899,9 +996,51 @@ const BatchSchema = () => {
               <Text fontSize="sm" fontWeight="semibold" minW="40px">
                 Reload
               </Text>
-              <Text fontSize="sm" fontWeight="semibold" minW="40px">
-                Select
-              </Text>
+              <Flex
+                direction="column"
+                alignItems="flex-end"
+                minW="56px"
+                gap={0}
+              >
+                <Text fontSize="sm" fontWeight="semibold">
+                  Select
+                </Text>
+                <Menu.Root>
+                  <Menu.Trigger asChild>
+                    <Button
+                      size="2xs"
+                      variant="ghost"
+                      colorPalette="brand"
+                      px={1}
+                      minH="auto"
+                      height="auto"
+                    >
+                      All
+                    </Button>
+                  </Menu.Trigger>
+                  <Portal>
+                    <Menu.Positioner>
+                      <Menu.Content minW="200px">
+                        <Menu.Item value="page" onClick={selectAllOnPage}>
+                          Select all on this page
+                        </Menu.Item>
+                        <Menu.Item
+                          value="matching"
+                          onClick={selectAllMatchingSearch}
+                        >
+                          Select all matching search ({selectableTables.length})
+                        </Menu.Item>
+                        <Menu.Item
+                          value="clear"
+                          onClick={deselectAllMatchingSearch}
+                        >
+                          Deselect matching search
+                        </Menu.Item>
+                      </Menu.Content>
+                    </Menu.Positioner>
+                  </Portal>
+                </Menu.Root>
+              </Flex>
             </Flex>
           </Flex>
 

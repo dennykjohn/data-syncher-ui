@@ -830,4 +830,8 @@ export interface AssignTableConflict {
 export interface AssignTablesErrorResponse {
   conflicts?: AssignTableConflict[];
   detail?: string;
+  error?: string;
+  max_per_batch?: number;
+  current_count?: number;
+  requested_new?: number;
 }

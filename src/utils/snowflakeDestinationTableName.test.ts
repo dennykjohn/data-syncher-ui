@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  defaultDestinationTableName,
   extractJsonTargetObjectname,
   isValidSnowflakeDestinationName,
   normalizeDestinationTableName,
@@ -36,10 +37,25 @@ describe("normalizeDestinationTableName", () => {
   });
 
   it("truncates to 255 and suffixes reserved words", () => {
-    expect(normalizeDestinationTableName("A".repeat(300)).name).toHaveLength(255);
+    expect(normalizeDestinationTableName("A".repeat(300)).name).toHaveLength(
+      255,
+    );
     const reserved = normalizeDestinationTableName("SELECT");
     expect(reserved.name).toBe("SELECT_T");
     expect(reserved.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+describe("NetSuite UI destination naming", () => {
+  it("preserves source table name without legacy normalization", () => {
+    expect(
+      defaultDestinationTableName(
+        "NetSuite",
+        "transactionLine",
+        "transactionLine",
+        { sourceName: "NetSuite" },
+      ),
+    ).toBe("transactionLine");
   });
 });
 

@@ -147,7 +147,9 @@ export function normalizeDestinationTableName(raw: string | null | undefined): {
 
   if (SNOWFLAKE_RESERVED.has(name)) {
     name = `${name}_T`;
-    warnings.push(`Name is a Snowflake reserved word; using '${name}' instead.`);
+    warnings.push(
+      `Name is a Snowflake reserved word; using '${name}' instead.`,
+    );
   }
 
   return { name, warnings };
@@ -162,12 +164,32 @@ export function isValidSnowflakeDestinationName(
   return IDENT_RE.test(candidate);
 }
 
+export function isNetSuiteSourceNaming(
+  sourceName?: string | null,
+  serviceName?: string | null,
+): boolean {
+  const normalizedSource = (sourceName || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+  const svc = (serviceName || "").trim().toLowerCase();
+  return normalizedSource === "netsuite" || svc === "netsuite";
+}
+
+export type DestinationNamingContext = {
+  sourceName?: string | null;
+};
+
 export function defaultDestinationDisplayName(
   serviceName: string,
   entityName: string,
+  namingContext?: DestinationNamingContext,
 ): string {
   const service = (serviceName || "").trim();
   const entity = (entityName || "").trim();
+  if (isNetSuiteSourceNaming(namingContext?.sourceName, serviceName)) {
+    return entity || service;
+  }
   if (service && entity) return `${service}_${entity}`;
   return entity || service;
 }
@@ -176,9 +198,24 @@ export function defaultDestinationTableName(
   serviceName: string,
   entityName: string,
   tableName: string,
+  namingContext?: DestinationNamingContext,
 ): string {
   const base = (tableName || entityName || "").trim();
-  if (!base) return legacyNormalizeName(defaultDestinationDisplayName(serviceName, entityName));
+  if (isNetSuiteSourceNaming(namingContext?.sourceName, serviceName)) {
+    if (!base) {
+      return defaultDestinationDisplayName(
+        serviceName,
+        entityName,
+        namingContext,
+      );
+    }
+    return base;
+  }
+  if (!base) {
+    return legacyNormalizeName(
+      defaultDestinationDisplayName(serviceName, entityName, namingContext),
+    );
+  }
   return legacyNormalizeName(base);
 }
 
@@ -199,15 +236,19 @@ export function resolveDestinationTableName(opts: {
   mappingJson: Record<string, unknown> | null;
   destinationNameSource?: DestinationNameSource | null;
   manualDestinationTableName?: string | null;
+  sourceName?: string | null;
 }): ResolvedDestinationName {
+  const namingContext = { sourceName: opts.sourceName };
   const defaultName = defaultDestinationTableName(
     opts.serviceName,
     opts.entityName,
     opts.tableName,
+    namingContext,
   );
   const defaultDisplay = defaultDestinationDisplayName(
     opts.serviceName,
     opts.entityName,
+    namingContext,
   );
   const warnings: string[] = [];
   const jsonRaw = extractJsonTargetObjectname(opts.mappingJson);

@@ -1,3 +1,8 @@
+import {
+  MAX_TABLES_PER_BATCH,
+  chunkTableNames,
+  nextBatchName,
+} from "@/constants/batches";
 import ServerRoutes from "@/constants/server-routes";
 import AxiosInstance from "@/lib/axios/api-client";
 import { pipelinesQueryKey } from "@/queryOptions/pipeline/usePipeline";
@@ -220,6 +225,104 @@ export function useRunBatchNow(connectionId: number) {
       });
     },
   });
+}
+
+const defaultCreateBatchPayload = (): CreateBatchPayload => ({
+  time_frequency: "15",
+  execution_order: "parallel",
+  schedule_type: "interval",
+  schedule_config: {},
+  sync_start_date: null,
+});
+
+export async function addTablesToBatchChunked(
+  connectionId: number,
+  batchId: number,
+  tables: string[],
+  maxPerChunk: number = MAX_TABLES_PER_BATCH,
+): Promise<void> {
+  const chunks = chunkTableNames(tables, maxPerChunk);
+  for (const chunk of chunks) {
+    if (chunk.length === 0) continue;
+    await AxiosInstance.post(
+      ServerRoutes.connector.batches.assignTables(connectionId, batchId),
+      { tables: chunk } satisfies AssignTablesPayload,
+    );
+  }
+}
+
+export type DistributeTablesResult = {
+  created: { id: number; name: string; count: number }[];
+};
+
+export type DistributeTablesProgress = (
+  _message: string,
+  _index: number,
+  _total: number,
+) => void;
+
+export async function distributeTablesIntoBatches({
+  connectionId,
+  tableNames,
+  maxPerBatch = MAX_TABLES_PER_BATCH,
+  namePrefix = "Batch",
+  existingBatchCount = 0,
+  existingBatches = [],
+  onProgress,
+}: {
+  connectionId: number;
+  tableNames: string[];
+  maxPerBatch?: number;
+  namePrefix?: string;
+  existingBatchCount?: number;
+  existingBatches?: MigrationBatch[];
+  onProgress?: DistributeTablesProgress;
+}): Promise<DistributeTablesResult> {
+  const chunks = chunkTableNames(tableNames, maxPerBatch);
+  const created: DistributeTablesResult["created"] = [];
+
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    if (chunk.length === 0) continue;
+
+    onProgress?.(
+      `Creating batch ${i + 1} of ${chunks.length}…`,
+      i + 1,
+      chunks.length,
+    );
+
+    const useNumbered =
+      namePrefix.trim().toLowerCase() === "batch" || namePrefix.trim() === "";
+    const batchName = useNumbered
+      ? nextBatchName(existingBatches, 0)
+      : `${namePrefix.trim()} ${existingBatchCount + i + 1}`;
+
+    const { data: batch } = await AxiosInstance.post<MigrationBatch>(
+      ServerRoutes.connector.batches.list(connectionId),
+      {
+        ...defaultCreateBatchPayload(),
+        name: batchName,
+      },
+    );
+
+    if (!batch?.id) {
+      throw new Error("Batch create returned empty response");
+    }
+
+    await AxiosInstance.post(
+      ServerRoutes.connector.batches.assignTables(connectionId, batch.id),
+      { tables: chunk } satisfies AssignTablesPayload,
+    );
+
+    created.push({
+      id: batch.id,
+      name: batch.name ?? batchName,
+      count: chunk.length,
+    });
+    existingBatches = [...existingBatches, batch];
+  }
+
+  return { created };
 }
 
 export function useToggleBatch(connectionId: number) {

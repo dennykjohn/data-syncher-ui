@@ -13,6 +13,7 @@ import {
 import { AxiosError } from "axios";
 
 import { toaster } from "@/components/ui/toaster";
+import { MAX_TABLES_PER_BATCH } from "@/constants/batches";
 import {
   useAddTablesToBatch,
   useCreateBatch,
@@ -32,6 +33,7 @@ interface NewBatchModalProps {
    */
   tablesToAssign?: string[];
   onCreated?: (_batch: MigrationBatch) => void;
+  onRequestOrganize?: (_tableNames: string[]) => void;
 }
 
 const NewBatchModal = ({
@@ -41,6 +43,7 @@ const NewBatchModal = ({
   defaultName,
   tablesToAssign,
   onCreated,
+  onRequestOrganize,
 }: NewBatchModalProps) => {
   const [name, setName] = useState<string>(defaultName ?? "");
 
@@ -50,6 +53,16 @@ const NewBatchModal = ({
     useAddTablesToBatch(connectionId);
 
   const handleSubmit = () => {
+    if (
+      tablesToAssign &&
+      tablesToAssign.length > MAX_TABLES_PER_BATCH &&
+      onRequestOrganize
+    ) {
+      onRequestOrganize(tablesToAssign);
+      onClose();
+      return;
+    }
+
     createBatch(
       {
         name: name.trim() || undefined,

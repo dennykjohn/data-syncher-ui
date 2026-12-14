@@ -12,11 +12,13 @@ import {
 import { CiTrash } from "react-icons/ci";
 import { GoPlus } from "react-icons/go";
 
+import { MAX_TABLES_PER_BATCH } from "@/constants/batches";
 import { useFetchBatches } from "@/queryOptions/connector/schema/useBatches";
 import { type UnassignedTable } from "@/types/connectors";
 
 import BatchCard from "./BatchCard";
 import BatchPickerModal from "./BatchPickerModal";
+import BulkBatchOrganizeModal from "./BulkBatchOrganizeModal";
 import NewBatchModal from "./NewBatchModal";
 
 type DisplayUnassignedRow = UnassignedTable & { pending_only?: boolean };
@@ -92,6 +94,8 @@ const BatchGroupedPanel = ({
 
   const [isNewBatchOpen, setIsNewBatchOpen] = useState(false);
   const [pickerTables, setPickerTables] = useState<string[] | null>(null);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  const [organizeTableNames, setOrganizeTableNames] = useState<string[]>([]);
 
   const batches = useMemo(() => data?.batches ?? [], [data]);
   const apiUnassigned = useMemo<UnassignedTable[]>(
@@ -118,6 +122,27 @@ const BatchGroupedPanel = ({
 
   const showUnassignedSection =
     displayUnassigned.length > 0 || (isMappingFlow && !isLoading);
+
+  const savedUnassignedNames = useMemo(
+    () =>
+      displayUnassigned.filter((u) => !u.pending_only).map((u) => u.table_name),
+    [displayUnassigned],
+  );
+
+  const hasPendingUnsaved = useMemo(
+    () => displayUnassigned.some((u) => u.pending_only),
+    [displayUnassigned],
+  );
+
+  const openMoveFlow = (names: string[]) => {
+    if (names.length === 0) return;
+    if (names.length > MAX_TABLES_PER_BATCH) {
+      setOrganizeTableNames(names);
+      setOrganizeOpen(true);
+      return;
+    }
+    setPickerTables(names);
+  };
 
   const unassignedSection = showUnassignedSection ? (
     <Box
@@ -156,7 +181,7 @@ const BatchGroupedPanel = ({
             size="xs"
             variant="ghost"
             onClick={() =>
-              setPickerTables(displayUnassigned.map((u) => u.table_name))
+              openMoveFlow(displayUnassigned.map((u) => u.table_name))
             }
           >
             Move all
@@ -292,16 +317,35 @@ const BatchGroupedPanel = ({
               </Text>
             )}
           </Text>
-          <Button
-            size="xs"
-            colorPalette="brand"
-            variant="outline"
-            onClick={() => setIsNewBatchOpen(true)}
+          <Flex
+            gap={1}
             flexShrink={0}
+            flexWrap="wrap"
+            justifyContent="flex-end"
           >
-            <GoPlus />
-            New batch
-          </Button>
+            {savedUnassignedNames.length > 0 && !isMappingFlow && (
+              <Button
+                size="xs"
+                colorPalette="brand"
+                variant="subtle"
+                onClick={() => {
+                  setOrganizeTableNames(savedUnassignedNames);
+                  setOrganizeOpen(true);
+                }}
+              >
+                Organize into batches
+              </Button>
+            )}
+            <Button
+              size="xs"
+              colorPalette="brand"
+              variant="outline"
+              onClick={() => setIsNewBatchOpen(true)}
+            >
+              <GoPlus />
+              New batch
+            </Button>
+          </Flex>
         </Flex>
 
         <Flex
@@ -390,6 +434,23 @@ const BatchGroupedPanel = ({
         connectionId={connectionId}
         tables={pickerTables ?? []}
         batches={batches}
+        onRequestOrganize={(names) => {
+          setPickerTables(null);
+          setOrganizeTableNames(names);
+          setOrganizeOpen(true);
+        }}
+      />
+
+      <BulkBatchOrganizeModal
+        open={organizeOpen}
+        onClose={() => {
+          setOrganizeOpen(false);
+          setOrganizeTableNames([]);
+        }}
+        connectionId={connectionId}
+        tableNames={organizeTableNames}
+        batches={batches}
+        hasPendingUnsaved={hasPendingUnsaved}
       />
     </Box>
   );
