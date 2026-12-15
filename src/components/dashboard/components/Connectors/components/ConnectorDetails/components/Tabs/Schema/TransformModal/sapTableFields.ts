@@ -1,6 +1,7 @@
 import { type ConnectorTable } from "@/types/connectors";
 
 import { isPrimaryKey } from "../../ReverseSchema/utils/validation";
+import { sortTableFieldEntries } from "../utils/schemaFieldOrder";
 import { type SapColumn } from "./mappingState";
 
 const flagIsKey = (value: unknown) => {
@@ -16,7 +17,7 @@ export function sapColumnsFromFields(
   fields: ConnectorTable["table_fields"] | undefined,
   primaryKeys?: string[],
 ): SapColumn[] {
-  const entries = Object.entries(fields || {});
+  const entries = sortTableFieldEntries(fields, primaryKeys);
   return entries.map(([name, info]) => {
     const meta = typeof info === "string" ? { data_type: info } : info || {};
     return {

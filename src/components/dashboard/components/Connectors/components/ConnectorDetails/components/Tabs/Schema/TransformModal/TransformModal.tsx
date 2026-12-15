@@ -143,6 +143,7 @@ interface TransformModalProps {
   tableItem: ConnectorTable;
   modalTitle: string;
   destinationName?: string | null;
+  sourceName?: string | null;
   occupiedDestinations?: Map<string, string>;
 }
 
@@ -263,18 +264,22 @@ const TransformModal = ({
   tableItem,
   modalTitle,
   destinationName,
+  sourceName,
   occupiedDestinations,
 }: TransformModalProps) => {
   const rqClient = useQueryClient();
   const parts = entityParts(tableItem);
+  const namingContext = { sourceName };
   const defaultDisplay = defaultDestinationDisplayName(
     parts.serviceName,
     parts.entityName,
+    namingContext,
   );
   const defaultTable = defaultDestinationTableName(
     parts.serviceName,
     parts.entityName,
     parts.tableName,
+    namingContext,
   );
 
   const [step, setStep] = useState(0);
@@ -754,6 +759,7 @@ const TransformModal = ({
         mappingJson: mapping,
         destinationNameSource: source,
         manualDestinationTableName: manual,
+        sourceName,
       });
       setDestSource(resolved.destinationNameSource);
       setDestName(resolved.destinationTableName);
@@ -766,7 +772,7 @@ const TransformModal = ({
       }
       return resolved;
     },
-    [parts.entityName, parts.serviceName, parts.tableName],
+    [parts.entityName, parts.serviceName, parts.tableName, sourceName],
   );
 
   const applyMappingJson = useCallback(

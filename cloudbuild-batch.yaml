@@ -6,7 +6,7 @@ steps:
       - --build-arg
       - VITE_BUILD_MODE=batch
       - --build-arg
-      - CACHEBUST=20261126-caps-letter-merge
+      - CACHEBUST=20261215-schema-perf
       - -t
       - gcr.io/datasyncher-batch/datasyncher-frontend:batch
       - -f

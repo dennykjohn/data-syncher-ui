@@ -57,6 +57,7 @@ import {
   getEffectiveRowFilter,
   hasRowFilter as hasRowFilterUtil,
 } from "./utils/filterUtils";
+import { sortTableFieldEntries } from "./utils/schemaFieldOrder";
 
 const TransformModal = lazy(() => import("./TransformModal/TransformModal"));
 
@@ -172,18 +173,11 @@ const ColumnList = ({
     true,
   );
 
-  const fields = useMemo(() => {
-    if (!fieldsData?.table_fields) return [];
-    return Object.entries(fieldsData.table_fields).sort(
-      ([nameA, infoA], [nameB, infoB]) => {
-        const isPKA = isPrimaryKey(nameA, infoA);
-        const isPKB = isPrimaryKey(nameB, infoB);
-        if (isPKA && !isPKB) return -1;
-        if (!isPKA && isPKB) return 1;
-        return nameA.localeCompare(nameB);
-      },
-    );
-  }, [fieldsData]);
+  const fields = useMemo(
+    () =>
+      sortTableFieldEntries(fieldsData?.table_fields, fieldsData?.primary_keys),
+    [fieldsData?.table_fields, fieldsData?.primary_keys],
+  );
 
   if (isLoading) {
     return (
@@ -197,7 +191,7 @@ const ColumnList = ({
   return (
     <VStack align="stretch" pl={8} gap={1} py={1}>
       {fields.map(([name, info]) => {
-        const isPK = isPrimaryKey(name, info);
+        const isPK = isPrimaryKey(name, info, fieldsData?.primary_keys);
         const isFilterable = isFilterableColumn(info);
         const dataType =
           typeof info === "string"
@@ -1529,6 +1523,7 @@ const SAPODataSchema = () => {
             tableItem={activeTransformTableItem}
             modalTitle={activeTransformDisplayName}
             destinationName={context.destination_name}
+            sourceName={context.source_name}
             occupiedDestinations={occupiedDestinations}
           />
         </Suspense>

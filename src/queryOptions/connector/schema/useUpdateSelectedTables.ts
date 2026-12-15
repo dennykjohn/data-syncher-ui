@@ -129,19 +129,20 @@ const useUpdateSelectedTables = ({ connectorId }: { connectorId: number }) => {
       updateSelectedTablesChunked(connectorId, payload),
 
     onSuccess: async () => {
-      // Wait for refetch to complete before resolving
-      await queryClient.refetchQueries({
-        queryKey: ["ConnectorTable", connectorId],
-      });
-      await queryClient.refetchQueries({
-        queryKey: ["SelectedTables", connectorId],
-      });
-      await queryClient.refetchQueries({
-        queryKey: ["ReverseSchema", connectorId],
-      });
-      await queryClient.refetchQueries({
-        queryKey: batchesQueryKey(connectorId),
-      });
+      await Promise.all([
+        queryClient.refetchQueries({
+          queryKey: ["ConnectorTable", connectorId],
+        }),
+        queryClient.refetchQueries({
+          queryKey: ["SelectedTables", connectorId],
+        }),
+        queryClient.refetchQueries({
+          queryKey: ["ReverseSchema", connectorId],
+        }),
+        queryClient.refetchQueries({
+          queryKey: batchesQueryKey(connectorId),
+        }),
+      ]);
 
       queryClient.invalidateQueries({
         queryKey: ["TableStatus", connectorId],

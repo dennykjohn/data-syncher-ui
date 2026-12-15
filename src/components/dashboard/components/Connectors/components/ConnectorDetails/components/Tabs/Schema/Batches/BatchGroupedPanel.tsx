@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import {
   Box,
@@ -20,6 +20,7 @@ import BatchCard from "./BatchCard";
 import BatchPickerModal from "./BatchPickerModal";
 import BulkBatchOrganizeModal from "./BulkBatchOrganizeModal";
 import NewBatchModal from "./NewBatchModal";
+import { useVirtualizer } from "@tanstack/react-virtual";
 
 type DisplayUnassignedRow = UnassignedTable & { pending_only?: boolean };
 
@@ -134,6 +135,14 @@ const BatchGroupedPanel = ({
     [displayUnassigned],
   );
 
+  const unassignedListRef = useRef<HTMLDivElement>(null);
+  const unassignedVirtualizer = useVirtualizer({
+    count: displayUnassigned.length,
+    getScrollElement: () => unassignedListRef.current,
+    estimateSize: () => 40,
+    overscan: 12,
+  });
+
   const openMoveFlow = (names: string[]) => {
     if (names.length === 0) return;
     if (names.length > MAX_TABLES_PER_BATCH) {
@@ -176,6 +185,11 @@ const BatchGroupedPanel = ({
           ({displayUnassigned.length})
         </Text>
         <Box flex="1" />
+        {hasPendingUnsaved && !isMappingFlow && (
+          <Text fontSize="xs" color="orange.600" whiteSpace="nowrap">
+            Unsaved — use Save below
+          </Text>
+        )}
         {displayUnassigned.length > 1 && (
           <Button
             size="xs"
@@ -207,6 +221,7 @@ const BatchGroupedPanel = ({
         </Flex>
       ) : (
         <Box
+          ref={unassignedListRef}
           flex="1"
           minH={0}
           overflowY="auto"
@@ -217,70 +232,77 @@ const BatchGroupedPanel = ({
           mb={2}
           bg="white"
         >
-          {displayUnassigned.map((t, index) => (
-            <Flex
-              key={t.table_name}
-              alignItems="center"
-              gap={2}
-              minH="36px"
-              bgColor={index % 2 === 0 ? "gray.50" : "white"}
-              px={2.5}
-              py={2}
-              borderBottomWidth={index < displayUnassigned.length - 1 ? 1 : 0}
-              borderColor="gray.100"
-            >
-              <Flex direction="column" flex="1" minW={0} gap={0}>
-                <Text
-                  fontSize="sm"
-                  lineHeight="short"
-                  truncate
-                  title={
-                    t.mapped_destination
-                      ? `${t.table_name} → ${t.mapped_destination}`
-                      : t.table_name
+          <Box
+            position="relative"
+            width="100%"
+            height={`${unassignedVirtualizer.getTotalSize()}px`}
+          >
+            {unassignedVirtualizer.getVirtualItems().map((virtualRow) => {
+              const t = displayUnassigned[virtualRow.index];
+              const index = virtualRow.index;
+              return (
+                <Flex
+                  key={t.table_name}
+                  alignItems="center"
+                  gap={2}
+                  position="absolute"
+                  top={0}
+                  left={0}
+                  width="100%"
+                  transform={`translateY(${virtualRow.start}px)`}
+                  minH="36px"
+                  bgColor={index % 2 === 0 ? "gray.50" : "white"}
+                  px={2.5}
+                  py={2}
+                  borderBottomWidth={
+                    index < displayUnassigned.length - 1 ? 1 : 0
                   }
+                  borderColor="gray.100"
                 >
-                  {t.table_name}
-                </Text>
-                {t.mapped_destination && (
-                  <Text fontSize="xs" color="gray.500" truncate>
-                    → {t.mapped_destination}
-                  </Text>
-                )}
-              </Flex>
-              {t.pending_only && !isMappingFlow && (
-                <Text
-                  fontSize="xs"
-                  color="orange.600"
-                  whiteSpace="nowrap"
-                  flexShrink={0}
-                >
-                  Save selection
-                </Text>
-              )}
-              {isMappingFlow && onUnmapSource && (
-                <IconButton
-                  aria-label={`Remove Mapping For ${t.table_name}`}
-                  size="xs"
-                  variant="ghost"
-                  colorPalette="red"
-                  flexShrink={0}
-                  onClick={() => onUnmapSource(t.table_name)}
-                >
-                  <CiTrash />
-                </IconButton>
-              )}
-              <IconButton
-                aria-label={`Move ${t.table_name} to batch`}
-                size="xs"
-                variant="outline"
-                flexShrink={0}
-                onClick={() => setPickerTables([t.table_name])}
-              >
-                <GoPlus />
-              </IconButton>
-            </Flex>
-          ))}
+                  <Flex direction="column" flex="1" minW={0} gap={0}>
+                    <Text
+                      fontSize="sm"
+                      lineHeight="short"
+                      truncate
+                      title={
+                        t.mapped_destination
+                          ? `${t.table_name} → ${t.mapped_destination}`
+                          : t.table_name
+                      }
+                    >
+                      {t.table_name}
+                    </Text>
+                    {t.mapped_destination && (
+                      <Text fontSize="xs" color="gray.500" truncate>
+                        → {t.mapped_destination}
+                      </Text>
+                    )}
+                  </Flex>
+                  {isMappingFlow && onUnmapSource && (
+                    <IconButton
+                      aria-label={`Remove Mapping For ${t.table_name}`}
+                      size="xs"
+                      variant="ghost"
+                      colorPalette="red"
+                      flexShrink={0}
+                      onClick={() => onUnmapSource(t.table_name)}
+                    >
+                      <CiTrash />
+                    </IconButton>
+                  )}
+                  <IconButton
+                    aria-label={`Move ${t.table_name} to batch`}
+                    size="xs"
+                    variant="outline"
+                    flexShrink={0}
+                    onClick={() => setPickerTables([t.table_name])}
+                  >
+                    <GoPlus />
+                  </IconButton>
+                </Flex>
+              );
+            })}
+          </Box>
         </Box>
       )}
     </Box>

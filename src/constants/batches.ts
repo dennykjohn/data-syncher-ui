@@ -3,8 +3,11 @@ import { type MigrationBatch } from "@/types/connectors";
 /** Maximum tables assignable to a single migration batch (pipeline + API guard). */
 export const MAX_TABLES_PER_BATCH = 150;
 
-/** Chunk size for large Save selection POSTs (may exceed batch cap). */
-export const SAVE_SELECTION_CHUNK_SIZE = 200;
+/**
+ * Legacy chunk size for Save selection POSTs. The API now bulk-updates in one request;
+ * keep this high so typical connections (thousands of tables) avoid sequential round-trips.
+ */
+export const SAVE_SELECTION_CHUNK_SIZE = 5000;
 
 export function chunkTableNames(
   names: string[],

@@ -1,4 +1,12 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   ActionBar,
@@ -67,6 +75,11 @@ const FileExportTransformModal = lazy(
 
 const normalizeConnectorSourceName = (name?: string | null) =>
   (name ?? "").toLowerCase().replace(/[\s\-.]/g, "");
+
+/** Shared action-column grid for header + rows (keeps Select/All on one line with icons). */
+const SCHEMA_ACTION_GRID_WITH_ROUTINE =
+  "40px 40px 40px 40px minmax(4.75rem, max-content)";
+const SCHEMA_ACTION_GRID = "40px 40px 40px minmax(4.75rem, max-content)";
 
 interface TableRowProps {
   item: ConnectorTable;
@@ -238,9 +251,20 @@ const TableRow = ({
           )}
         </Box>
 
-        <Flex gap={6} alignItems="center" justifySelf="end">
+        <Grid
+          templateColumns={
+            showRoutineAction
+              ? SCHEMA_ACTION_GRID_WITH_ROUTINE
+              : SCHEMA_ACTION_GRID
+          }
+          gap={6}
+          alignItems="center"
+          justifySelf="end"
+          justifyItems="center"
+          flexShrink={0}
+        >
           {showRoutineAction && (
-            <Flex justifyContent="center" minW="40px">
+            <Box>
               <Tooltip content="Python routine">
                 <IconButton
                   size="xs"
@@ -256,15 +280,15 @@ const TableRow = ({
                   <TbTransform />
                 </IconButton>
               </Tooltip>
-            </Flex>
+            </Box>
           )}
-          <Flex justifyContent="center" minW="40px">
+          <Box>
             {item.is_delta && (
               <TbDelta color="#2563EB" size={18} title="Delta Table" />
             )}
-          </Flex>
+          </Box>
 
-          <Flex justifyContent="center" minW="40px">
+          <Box>
             <Tooltip
               content={
                 isRefreshButtonDisabled
@@ -302,9 +326,9 @@ const TableRow = ({
                 )}
               </Box>
             </Tooltip>
-          </Flex>
+          </Box>
 
-          <Flex justifyContent="center" minW="40px">
+          <Box>
             <Tooltip
               content={
                 isReloadButtonDisabled
@@ -344,9 +368,9 @@ const TableRow = ({
                 )}
               </Box>
             </Tooltip>
-          </Flex>
+          </Box>
 
-          <Flex justifyContent="center" minW="40px">
+          <Box>
             <Tooltip
               content={
                 selectionLocked
@@ -372,8 +396,8 @@ const TableRow = ({
                 </Checkbox.Root>
               </Box>
             </Tooltip>
-          </Flex>
-        </Flex>
+          </Box>
+        </Grid>
       </Grid>
     </Flex>
   );
@@ -754,21 +778,19 @@ const BatchSchema = () => {
   const beganLocalSelectionRef = useRef(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setHasLocalSelectionEdits(false);
-      beganLocalSelectionRef.current = false;
-    }, 0);
-    return () => window.clearTimeout(timer);
+    beganLocalSelectionRef.current = false;
+    // Local checkbox edits belong to one connector. Reset when the connector changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset selection edits for the new connector
+    setHasLocalSelectionEdits(false);
   }, [context.connection_id]);
 
   useEffect(() => {
     if (shouldSkipUpdateRef.current) return;
     if (hasLocalSelectionEdits) return;
-    const id = window.setTimeout(() => {
-      setCopyOfInitialCheckedTables(checkedTables);
-      setUserCheckedTables(checkedTables);
-    }, 0);
-    return () => window.clearTimeout(id);
+    // Mirror server selection into the editable copy until the user toggles a checkbox.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keep the editable selection aligned with the server list
+    setCopyOfInitialCheckedTables(checkedTables);
+    setUserCheckedTables(checkedTables);
   }, [
     checkedTables,
     disable_update_schema,
@@ -787,18 +809,41 @@ const BatchSchema = () => {
 
   const mergeSelectableIntoSelection = (rows: ConnectorTable[]) => {
     if (rows.length === 0) return;
-    setHasLocalSelectionEdits(true);
-    setUserCheckedTables((prev: ConnectorTable[]) => {
-      const base = beganLocalSelectionRef.current ? prev : checkedTables;
-      beganLocalSelectionRef.current = true;
-      const map = new Map(base.map((t) => [t.table.toLowerCase(), t]));
-      for (const row of rows) {
-        map.set(row.table.toLowerCase(), row);
-      }
-      return Array.from(map.values()).sort(
-        (a, b) => (a.sequence ?? 0) - (b.sequence ?? 0),
-      );
-    });
+    const applyMerge = () => {
+      setHasLocalSelectionEdits(true);
+      setUserCheckedTables((prev: ConnectorTable[]) => {
+        const base = beganLocalSelectionRef.current ? prev : checkedTables;
+        beganLocalSelectionRef.current = true;
+        const map = new Map(base.map((t) => [t.table.toLowerCase(), t]));
+        for (const row of rows) {
+          map.set(row.table.toLowerCase(), row);
+        }
+        if (map.size > 400) {
+          const ordered: ConnectorTable[] = [];
+          const seen = new Set<string>();
+          for (const catalogRow of AllTableList ?? []) {
+            const key = catalogRow.table.toLowerCase();
+            const picked = map.get(key);
+            if (picked) {
+              ordered.push(picked);
+              seen.add(key);
+            }
+          }
+          for (const [key, table] of map) {
+            if (!seen.has(key)) ordered.push(table);
+          }
+          return ordered;
+        }
+        return Array.from(map.values()).sort(
+          (a, b) => (a.sequence ?? 0) - (b.sequence ?? 0),
+        );
+      });
+    };
+    if (rows.length > 200) {
+      startTransition(applyMerge);
+      return;
+    }
+    applyMerge();
   };
 
   const selectAllOnPage = () => {
@@ -833,15 +878,20 @@ const BatchSchema = () => {
   }, [selectableTables, effectiveSelectedKeys]);
 
   const hasCheckedTablesChanged = useMemo(() => {
-    return (
-      userCheckedTables.length !== copyOfInitialCheckedTables.length ||
-      userCheckedTables.some(
-        (table: ConnectorTable) =>
-          !copyOfInitialCheckedTables.find(
-            (t: ConnectorTable) => t.table === table.table,
-          ),
-      )
+    if (userCheckedTables.length !== copyOfInitialCheckedTables.length) {
+      return true;
+    }
+    const initialKeys = new Set(
+      copyOfInitialCheckedTables.map((t) => t.table.toLowerCase()),
     );
+    const currentKeys = new Set(
+      userCheckedTables.map((t) => t.table.toLowerCase()),
+    );
+    if (initialKeys.size !== currentKeys.size) return true;
+    for (const key of currentKeys) {
+      if (!initialKeys.has(key)) return true;
+    }
+    return false;
   }, [userCheckedTables, copyOfInitialCheckedTables]);
 
   /**
@@ -866,8 +916,11 @@ const BatchSchema = () => {
     }));
 
   const handleAssignTables = () => {
-    const tablesToAdd = userCheckedTables.map((t) => t.table);
-    const savedTables = [...userCheckedTables];
+    const selectionRows = hasLocalSelectionEdits
+      ? userCheckedTables
+      : checkedTables;
+    const tablesToAdd = selectionRows.map((t) => t.table);
+    const savedTables = [...selectionRows];
     updateTables(
       { selected_tables: tablesToAdd },
       {
@@ -972,37 +1025,57 @@ const BatchSchema = () => {
           maxH="72vh"
           overflow="hidden"
         >
-          <Flex
-            mb={3}
-            justifyContent="space-between"
+          <Grid
+            templateColumns="24px 1fr auto"
             alignItems="center"
+            width="100%"
+            gap={2}
+            mb={3}
             flexShrink={0}
           >
+            <Box aria-hidden />
             <Text fontSize="sm" fontWeight="semibold">
               Table Names
             </Text>
-            <Flex gap={6} alignItems="center">
+            <Grid
+              templateColumns={
+                isNetSuiteSource
+                  ? SCHEMA_ACTION_GRID_WITH_ROUTINE
+                  : SCHEMA_ACTION_GRID
+              }
+              gap={6}
+              alignItems="center"
+              justifySelf="end"
+              justifyItems="center"
+              flexShrink={0}
+            >
               {isNetSuiteSource && (
-                <Text fontSize="sm" fontWeight="semibold" minW="40px">
+                <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
                   Routine
                 </Text>
               )}
-              <Text fontSize="sm" fontWeight="semibold" minW="40px">
+              <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
                 Delta
               </Text>
-              <Text fontSize="sm" fontWeight="semibold" minW="40px">
+              <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
                 Refresh
               </Text>
-              <Text fontSize="sm" fontWeight="semibold" minW="40px">
+              <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
                 Reload
               </Text>
               <Flex
-                direction="column"
-                alignItems="flex-end"
-                minW="56px"
-                gap={0}
+                alignItems="center"
+                justifyContent="center"
+                gap={0.5}
+                flexWrap="nowrap"
+                whiteSpace="nowrap"
               >
-                <Text fontSize="sm" fontWeight="semibold">
+                <Text
+                  fontSize="sm"
+                  fontWeight="semibold"
+                  lineHeight="1.25"
+                  flexShrink={0}
+                >
                   Select
                 </Text>
                 <Menu.Root>
@@ -1012,8 +1085,12 @@ const BatchSchema = () => {
                       variant="ghost"
                       colorPalette="brand"
                       px={1}
-                      minH="auto"
-                      height="auto"
+                      minH="1.25rem"
+                      height="1.25rem"
+                      fontWeight="semibold"
+                      fontSize="sm"
+                      lineHeight="1.25"
+                      flexShrink={0}
                     >
                       All
                     </Button>
@@ -1021,17 +1098,23 @@ const BatchSchema = () => {
                   <Portal>
                     <Menu.Positioner>
                       <Menu.Content minW="200px">
-                        <Menu.Item value="page" onClick={selectAllOnPage}>
+                        <Menu.Item
+                          value="page"
+                          onSelect={selectAllOnPage}
+                          onClick={selectAllOnPage}
+                        >
                           Select all on this page
                         </Menu.Item>
                         <Menu.Item
                           value="matching"
+                          onSelect={selectAllMatchingSearch}
                           onClick={selectAllMatchingSearch}
                         >
                           Select all matching search ({selectableTables.length})
                         </Menu.Item>
                         <Menu.Item
                           value="clear"
+                          onSelect={deselectAllMatchingSearch}
                           onClick={deselectAllMatchingSearch}
                         >
                           Deselect matching search
@@ -1041,8 +1124,8 @@ const BatchSchema = () => {
                   </Portal>
                 </Menu.Root>
               </Flex>
-            </Flex>
-          </Flex>
+            </Grid>
+          </Grid>
 
           {(isAssigningTables || isAllTableListLoading) && (
             <For each={[...Array(10).keys()]}>

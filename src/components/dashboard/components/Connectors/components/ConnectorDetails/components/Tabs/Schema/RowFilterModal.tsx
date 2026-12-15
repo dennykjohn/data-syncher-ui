@@ -32,6 +32,7 @@ import {
 
 import { isPrimaryKey } from "../ReverseSchema/utils/validation";
 import { getEffectiveRowFilter } from "./utils/filterUtils";
+import { orderedFieldNames } from "./utils/schemaFieldOrder";
 
 interface RowFilterModalProps {
   open: boolean;
@@ -1465,35 +1466,34 @@ const RowFilterModal = ({
   const normalizedLoadMethod = (loadMethod || "initial").toLowerCase();
   const isOnlyPrimaryKeyAllowed = normalizedLoadMethod !== "initial";
 
-  const fieldsList = Object.keys(tableFields)
-    .filter((col) => {
-      const info = tableFields[col];
-      const isFilterable =
-        typeof info === "object" &&
-        info !== null &&
-        info.filterable !== undefined
-          ? info.filterable
-          : true;
-      if (!isFilterable) {
+  const fieldsList = orderedFieldNames(
+    tableFields,
+    fieldsData?.primary_keys,
+  ).filter((col) => {
+    const info = tableFields[col];
+    const isFilterable =
+      typeof info === "object" && info !== null && info.filterable !== undefined
+        ? info.filterable
+        : true;
+    if (!isFilterable) {
+      return false;
+    }
+    const edmType = typeof info === "string" ? null : (info.edm_type ?? null);
+    if (edmType && FILTER_TYPE_BY_EDM_TYPE[edmType] === null) {
+      return false;
+    }
+    if (isOnlyPrimaryKeyAllowed) {
+      const isPK = isPrimaryKey(
+        col,
+        typeof info === "string" ? null : info,
+        fieldsData?.primary_keys,
+      );
+      if (!isPK) {
         return false;
       }
-      const edmType = typeof info === "string" ? null : (info.edm_type ?? null);
-      if (edmType && FILTER_TYPE_BY_EDM_TYPE[edmType] === null) {
-        return false;
-      }
-      if (isOnlyPrimaryKeyAllowed) {
-        const isPK = isPrimaryKey(
-          col,
-          typeof info === "string" ? null : info,
-          fieldsData?.primary_keys,
-        );
-        if (!isPK) {
-          return false;
-        }
-      }
-      return true;
-    })
-    .sort();
+    }
+    return true;
+  });
 
   return (
     <Dialog.Root lazyMount open={open} size="lg">
