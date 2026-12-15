@@ -80,6 +80,16 @@ const normalizeConnectorSourceName = (name?: string | null) =>
 const SCHEMA_ACTION_GRID_WITH_ROUTINE =
   "40px 40px 40px 40px minmax(4.75rem, max-content)";
 const SCHEMA_ACTION_GRID = "40px 40px 40px minmax(4.75rem, max-content)";
+/** Fixed width so header labels line up with row icons when table names are long. */
+const SCHEMA_ACTION_AREA_WIDTH_WITH_ROUTINE = "20.75rem";
+const SCHEMA_ACTION_AREA_WIDTH = "16.75rem";
+
+const schemaTableRowTemplateColumns = (withRoutine: boolean) =>
+  `24px minmax(0, 1fr) ${
+    withRoutine
+      ? SCHEMA_ACTION_AREA_WIDTH_WITH_ROUTINE
+      : SCHEMA_ACTION_AREA_WIDTH
+  }`;
 
 interface TableRowProps {
   item: ConnectorTable;
@@ -181,10 +191,11 @@ const TableRow = ({
       borderLeftColor={inBatch ? "brand.500" : "transparent"}
     >
       <Grid
-        templateColumns="24px 1fr auto"
-        alignItems="start"
+        templateColumns={schemaTableRowTemplateColumns(showRoutineAction)}
+        alignItems="center"
         width="100%"
         gap={2}
+        columnGap={2}
       >
         <Box>
           <Box onClick={() => onToggleExpand(table)} cursor="pointer">
@@ -192,12 +203,16 @@ const TableRow = ({
           </Box>
         </Box>
 
-        <Box>
-          <Flex alignItems="center" gap={2}>
+        <Box minW={0} overflow="hidden">
+          <Flex alignItems="center" gap={2} minW={0}>
             <Text
               fontSize="sm"
               cursor="pointer"
               onClick={() => onToggleExpand(table)}
+              truncate
+              minW={0}
+              flex={1}
+              title={table}
             >
               {table}
             </Text>
@@ -259,8 +274,8 @@ const TableRow = ({
           }
           gap={6}
           alignItems="center"
-          justifySelf="end"
           justifyItems="center"
+          w="100%"
           flexShrink={0}
         >
           {showRoutineAction && (
@@ -1026,15 +1041,18 @@ const BatchSchema = () => {
           overflow="hidden"
         >
           <Grid
-            templateColumns="24px 1fr auto"
+            templateColumns={schemaTableRowTemplateColumns(isNetSuiteSource)}
             alignItems="center"
             width="100%"
             gap={2}
+            columnGap={2}
             mb={3}
             flexShrink={0}
+            pr={1}
+            css={{ scrollbarGutter: "stable" }}
           >
             <Box aria-hidden />
-            <Text fontSize="sm" fontWeight="semibold">
+            <Text fontSize="sm" fontWeight="semibold" minW={0}>
               Table Names
             </Text>
             <Grid
@@ -1045,8 +1063,8 @@ const BatchSchema = () => {
               }
               gap={6}
               alignItems="center"
-              justifySelf="end"
               justifyItems="center"
+              w="100%"
               flexShrink={0}
             >
               {isNetSuiteSource && (
@@ -1148,6 +1166,7 @@ const BatchSchema = () => {
                 minH={0}
                 overflowY="auto"
                 pr={1}
+                css={{ scrollbarGutter: "stable" }}
               >
                 {paginatedTables.map((item, index) => {
                   const { table } = item;
