@@ -21,6 +21,9 @@ import MigrationProgressTable from "./components/MigrationProgressTable";
 import TableSelectionDetails from "./components/TableSelectionDetails";
 import { useQueryClient } from "@tanstack/react-query";
 
+const isTableSelectionActivityMessage = (message?: string | null) =>
+  (message || "").toLowerCase().includes("table selection updated");
+
 const Overview = () => {
   const queryClient = useQueryClient();
   const context = useOutletContext<
@@ -65,14 +68,19 @@ const Overview = () => {
     [data, effectiveSelectedLog],
   );
 
-  // Only fetch if is_clickable is true
+  // Table-selection rows must use LogDetailAPIView (log_id), not migration session status.
   const migrationIdToFetch =
-    activeLog?.is_clickable && activeLog?.migration_id
+    activeLog?.is_clickable &&
+    activeLog?.migration_id &&
+    !isTableSelectionActivityMessage(activeLog?.message)
       ? activeLog.migration_id
       : undefined;
 
   const logIdToFetch =
-    activeLog?.is_clickable && !activeLog?.migration_id && activeLog?.log_id
+    activeLog?.is_clickable &&
+    activeLog?.log_id &&
+    (isTableSelectionActivityMessage(activeLog?.message) ||
+      !activeLog?.migration_id)
       ? activeLog.log_id
       : undefined;
 
@@ -340,9 +348,10 @@ const Overview = () => {
                         </Text>
                       </Box>
                     )}
-                    {logDetails?.changes ? (
+                    {logDetails?.type === "table_selection" ||
+                    logDetails?.changes ? (
                       <TableSelectionDetails
-                        changes={logDetails.changes || []}
+                        changes={logDetails?.changes || []}
                       />
                     ) : (
                       <MigrationProgressTable
