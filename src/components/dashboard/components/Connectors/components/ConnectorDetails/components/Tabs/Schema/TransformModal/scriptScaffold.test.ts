@@ -14,6 +14,7 @@ import {
   normalizeTransformScript,
   outputSchemaFields,
   persistedScriptText,
+  routineInputSchemaFields,
   sapDatatypeToPandasDtype,
   scriptBodyLine,
   scriptErrorLine,
@@ -142,6 +143,23 @@ describe("transform script scaffold", () => {
     ]);
   });
 
+  it("routineInputSchemaFields includes unmapped JSON catalog sources", () => {
+    const mapping = {
+      source: {
+        fields: [
+          { fieldname: "BUKRS", datatype: "CHAR", length: 4 },
+          { fieldname: "NOTE", datatype: "CHAR", length: 10 },
+        ],
+      },
+    };
+    const fields = routineInputSchemaFields(
+      [{ source: "BUKRS", target: "BUKRS" }],
+      mapping,
+      [{ name: "BUKRS", type: "CHAR", length: 4 }],
+    );
+    expect(fields.map((field) => field.name)).toEqual(["BUKRS", "NOTE"]);
+  });
+
   it("includes JSON targets and columns added on the mapping step", () => {
     const mapping = {
       target: {
@@ -260,14 +278,13 @@ describe("script examples", () => {
     expect(transform.code).toContain("pd.to_numeric");
   });
 
-  it("with mapping present, prefers target-frame columns and skips source-only DMSOL", () => {
+  it("with mapping present, __source_df examples use SAP source column names", () => {
     const [, transform] = buildScriptExamples(
       ["DMSOL", "BELNR", "DMBTR"],
       ["BELNR", "DMBTR"],
       { mappingPresent: true },
     );
     expect(transform.code).toContain('__source_df["DMBTR"]');
-    expect(transform.code).not.toContain("DMSOL");
     expect(transform.code).toContain('if "DMBTR" in __source_df.columns');
   });
 

@@ -215,10 +215,10 @@ describe("pipelineRunHelpers", () => {
 
   describe("pipelineRunRefetchInterval", () => {
     it("polls faster while queued than while running", () => {
-      expect(pipelineRunRefetchInterval("queued")).toBe(2000);
-      expect(pipelineRunRefetchInterval("waiting")).toBe(2000);
-      expect(pipelineRunRefetchInterval("running")).toBe(5000);
-      expect(pipelineRunRefetchInterval("in_progress")).toBe(5000);
+      expect(pipelineRunRefetchInterval("queued")).toBe(10_000);
+      expect(pipelineRunRefetchInterval("waiting")).toBe(10_000);
+      expect(pipelineRunRefetchInterval("running")).toBe(15_000);
+      expect(pipelineRunRefetchInterval("in_progress")).toBe(15_000);
     });
 
     it("stops polling when run is terminal", () => {

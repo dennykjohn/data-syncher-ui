@@ -33,7 +33,7 @@ export default function useCreateDestination() {
     mutationFn: createDestination,
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["destinations", "allUserCreatedDestinationList"],
+        queryKey: ["allUserCreatedDestinationList"],
       });
     },
   });

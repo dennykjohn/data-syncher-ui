@@ -107,26 +107,17 @@ export const useConnectionTableStatusWS = (connectionId: number | null) => {
 
             // Refresh everything related to the schema refresh
             setTimeout(() => {
-              const keys = [
-                ["SchemaStatus", connectionIdNum],
-                ["TableStatus", connectionIdNum],
+              [
                 ["ReverseSchema", connectionIdNum],
                 ["ConnectorTable", connectionIdNum],
                 ["SelectedTables", connectionIdNum],
-              ];
-              keys.forEach((queryKey) => {
+              ].forEach((queryKey) => {
                 queryClient.invalidateQueries({
                   queryKey,
                   refetchType: "active",
                 });
               });
             }, 500);
-          } else {
-            // Invalidate TableStatus to ensure UI updates
-            queryClient.invalidateQueries({
-              queryKey: ["TableStatus", connectionIdNum],
-              refetchType: "active",
-            });
           }
         }
       } catch (e) {

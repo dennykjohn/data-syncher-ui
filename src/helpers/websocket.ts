@@ -44,7 +44,8 @@ export const getWebSocketUrl = (path: string): string | null => {
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1"
   ) {
-    socketBaseUrl = "wss://gcp.datasyncher.com";
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    socketBaseUrl = `${protocol}//${window.location.host}`;
   } else {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     socketBaseUrl = `${protocol}//${window.location.host}`;

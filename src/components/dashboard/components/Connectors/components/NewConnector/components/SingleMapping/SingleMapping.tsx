@@ -409,26 +409,48 @@ const SingleMapping: React.FC<SingleMappingProps> = ({
           removedItem.fileName?.toLowerCase(),
         ].filter(Boolean);
 
-        batchesData.batches.forEach((batch) => {
-          batch.tables?.forEach((bt) => {
-            const btName = bt.table_name?.toLowerCase();
+        const assignments = batchesData.table_assignments ?? [];
+        if (assignments.length > 0) {
+          assignments.forEach((row) => {
+            const btName = row.table_name?.toLowerCase();
             if (btName && targetTableNames.includes(btName)) {
               if (
                 !affectedBatchItems.some(
                   (item) =>
-                    item.batchId === batch.id &&
+                    item.batchId === row.batch_id &&
                     item.tableName.toLowerCase() === btName,
                 )
               ) {
                 affectedBatchItems.push({
-                  batchId: batch.id,
-                  batchName: batch.name,
-                  tableName: bt.table_name,
+                  batchId: row.batch_id,
+                  batchName: row.batch_name,
+                  tableName: row.table_name,
                 });
               }
             }
           });
-        });
+        } else {
+          batchesData.batches.forEach((batch) => {
+            batch.tables?.forEach((bt) => {
+              const btName = bt.table_name?.toLowerCase();
+              if (btName && targetTableNames.includes(btName)) {
+                if (
+                  !affectedBatchItems.some(
+                    (item) =>
+                      item.batchId === batch.id &&
+                      item.tableName.toLowerCase() === btName,
+                  )
+                ) {
+                  affectedBatchItems.push({
+                    batchId: batch.id,
+                    batchName: batch.name,
+                    tableName: bt.table_name,
+                  });
+                }
+              }
+            });
+          });
+        }
       });
 
       if (affectedBatchItems.length > 0) {

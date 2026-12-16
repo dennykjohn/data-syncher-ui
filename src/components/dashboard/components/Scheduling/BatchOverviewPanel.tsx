@@ -369,7 +369,7 @@ const BatchOverviewPanel = ({
                 </Text>
               )}
 
-              {batch.tables.length === 0 ? (
+              {(batch.tables?.length ?? 0) === 0 ? (
                 <Text fontSize="xs" color="gray.500">
                   No tables in this batch.
                 </Text>
@@ -381,7 +381,7 @@ const BatchOverviewPanel = ({
                   flex="1"
                   overflowY="auto"
                 >
-                  {batch.tables
+                  {(batch.tables ?? [])
                     .slice()
                     .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
                     .map((t, index) => {
@@ -397,7 +397,7 @@ const BatchOverviewPanel = ({
                           alignItems="center"
                           bg={index % 2 === 0 ? "gray.50" : "white"}
                           borderBottomWidth={
-                            index < batch.tables.length - 1 ? 1 : 0
+                            index < (batch.tables?.length ?? 0) - 1 ? 1 : 0
                           }
                           borderColor="gray.100"
                         >

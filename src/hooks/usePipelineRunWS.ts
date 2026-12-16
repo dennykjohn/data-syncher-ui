@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import useWebSocket from "react-use-websocket";
+import useWebSocket, { ReadyState } from "react-use-websocket";
 
 import {
   getWebSocketUrl,
@@ -26,7 +26,7 @@ type PipelineRunWSMessage = {
 export function usePipelineRunWS(
   pipelineId: number | null,
   runId: number | null,
-) {
+): boolean {
   const queryClient = useQueryClient();
 
   const getSocketUrl = useCallback(() => {
@@ -107,14 +107,19 @@ export function usePipelineRunWS(
     [pipelineId, queryClient, runId],
   );
 
-  useWebSocket(pipelineId && runId ? getSocketUrl : null, {
-    onMessage,
-    shouldReconnect: shouldReconnectAfterWebSocketClose,
-    reconnectInterval: 3000,
-    reconnectAttempts: 10,
-    share: true,
-    retryOnError: true,
-  });
+  const { readyState } = useWebSocket(
+    pipelineId && runId ? getSocketUrl : null,
+    {
+      onMessage,
+      shouldReconnect: shouldReconnectAfterWebSocketClose,
+      reconnectInterval: 3000,
+      reconnectAttempts: 10,
+      share: true,
+      retryOnError: true,
+    },
+  );
+
+  return readyState === ReadyState.OPEN;
 }
 
 export default usePipelineRunWS;

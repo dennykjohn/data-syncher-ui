@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   Badge,
@@ -64,9 +72,9 @@ import {
 
 import ColumnMapper from "./ColumnMapper";
 import DestinationTableField from "./DestinationTableField";
-import ExpandableCodeEditor, {
-  type EditorDiagnostic,
-  type EditorValidation,
+import type {
+  EditorDiagnostic,
+  EditorValidation,
 } from "./ExpandableCodeEditor";
 import ExpandablePreviewTable from "./ExpandablePreviewTable";
 import JsonFileChip from "./JsonFileChip";
@@ -118,16 +126,18 @@ import {
   TRANSFORM_ENTRY_POINT,
   defaultScriptFileName,
   deriveRunOrder,
-  inputSchemaFields,
   normalizeTransformScript,
   outputSchemaFields,
   persistedScriptText,
+  routineInputSchemaFields,
   scriptErrorLine,
   unwrapTransformBody,
   validateTransformRoot,
   wrapTransformBody,
 } from "./scriptScaffold";
 import { useQueryClient } from "@tanstack/react-query";
+
+const ExpandableCodeEditor = lazy(() => import("./ExpandableCodeEditor"));
 
 type FilterChip =
   | "all"
@@ -690,7 +700,7 @@ const TransformModal = ({
     return [
       {
         name: "__source_df",
-        fields: inputSchemaFields(rows, mappingJson, sapForSchema),
+        fields: routineInputSchemaFields(rows, mappingJson, sapForSchema),
       },
       {
         name: "__target_df",
@@ -2266,7 +2276,7 @@ const TransformModal = ({
                       </Switch.Root>
                     </Flex>
                     {applyScript && (
-                      <>
+                      <Suspense fallback={<Skeleton height="200px" />}>
                         <ExpandableCodeEditor
                           value={scriptText}
                           fileName={scriptChipName || defaultScriptName}
@@ -2299,7 +2309,7 @@ const TransformModal = ({
                             setDryRunResult(null);
                           }}
                         />
-                      </>
+                      </Suspense>
                     )}
                   </VStack>
                 )}

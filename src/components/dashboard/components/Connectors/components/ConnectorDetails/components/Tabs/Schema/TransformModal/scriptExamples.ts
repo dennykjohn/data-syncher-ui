@@ -45,16 +45,14 @@ export function buildScriptExamples(
   targetNames: string[],
   options?: { mappingPresent?: boolean },
 ): ScriptExample[] {
-  // With mapping JSON, dry run uses mapping_script: __source_df columns are
-  // target names after column mapping. Without mapping, the script sees SAP
-  // extract columns (source names).
+  // __source_df always uses SAP extract column names (mapped + unmapped catalog).
   const mappingPresent = Boolean(options?.mappingPresent);
   const frameNames =
-    mappingPresent && targetNames.length > 0
-      ? targetNames
-      : sourceNames.length > 0
-        ? sourceNames
-        : targetNames;
+    sourceNames.length > 0
+      ? sourceNames
+      : targetNames.length > 0
+        ? targetNames
+        : [];
 
   const filterKey = pickField(
     frameNames,

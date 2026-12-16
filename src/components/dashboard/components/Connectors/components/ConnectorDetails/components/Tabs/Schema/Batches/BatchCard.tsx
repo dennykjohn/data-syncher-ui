@@ -8,6 +8,7 @@ import {
   Input,
   Menu,
   Portal,
+  Spinner,
   Text,
 } from "@chakra-ui/react";
 
@@ -19,6 +20,7 @@ import { toaster } from "@/components/ui/toaster";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
   useDeleteBatch,
+  useFetchBatchDetail,
   useRemoveTableFromBatch,
   useUpdateBatch,
 } from "@/queryOptions/connector/schema/useBatches";
@@ -38,12 +40,19 @@ const BatchCard = ({
   transformBadges,
   sourceToDestination,
 }: BatchCardProps) => {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(batch.name);
   const skipBlurCommitRef = useRef(false);
 
   const { mutate: updateBatch } = useUpdateBatch(connectionId);
+  const {
+    data: detailBatch,
+    isLoading: isDetailLoading,
+    isError: isDetailError,
+  } = useFetchBatchDetail(connectionId, batch.id, expanded);
+
+  const tables = detailBatch?.tables ?? [];
 
   useEffect(() => {
     if (!isRenaming) {
@@ -237,20 +246,33 @@ const BatchCard = ({
 
       {expanded && (
         <Box px={2} py={2} bg="white">
-          {batch.tables.length === 0 && (
+          {isDetailLoading && (
+            <Flex alignItems="center" gap={2} px={2} py={3}>
+              <Spinner size="sm" color="brand.500" />
+              <Text fontSize="xs" color="gray.500">
+                Loading tables…
+              </Text>
+            </Flex>
+          )}
+          {!isDetailLoading && isDetailError && (
+            <Text fontSize="xs" color="red.500" px={2} py={2}>
+              Could not load tables for this batch.
+            </Text>
+          )}
+          {!isDetailLoading && !isDetailError && tables.length === 0 && (
             <Text fontSize="xs" color="gray.500" px={2} py={2}>
               No tables in this batch yet. Move tables from the list.
             </Text>
           )}
-          {batch.tables.length > 0 && (
+          {!isDetailLoading && !isDetailError && tables.length > 0 && (
             <Box
-              maxH={batch.tables.length > 6 ? "240px" : undefined}
-              overflowY={batch.tables.length > 6 ? "auto" : "visible"}
+              maxH={tables.length > 6 ? "240px" : undefined}
+              overflowY={tables.length > 6 ? "auto" : "visible"}
               borderWidth={1}
               borderColor="gray.100"
               borderRadius="md"
             >
-              {batch.tables
+              {tables
                 .slice()
                 .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
                 .map((t, index) => {
@@ -269,9 +291,7 @@ const BatchCard = ({
                       bgColor={index % 2 === 0 ? "gray.50" : "white"}
                       px={2.5}
                       py={2}
-                      borderBottomWidth={
-                        index < batch.tables.length - 1 ? 1 : 0
-                      }
+                      borderBottomWidth={index < tables.length - 1 ? 1 : 0}
                       borderColor="gray.100"
                     >
                       <Flex direction="column" flex="1" minW={0} gap={0}>

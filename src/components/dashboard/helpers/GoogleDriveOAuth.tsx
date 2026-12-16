@@ -6,6 +6,8 @@ import { FcGoogle } from "react-icons/fc";
 
 import axios from "axios";
 
+import { resolveApiOrigin } from "@/lib/api-origin";
+
 const FORM_VALUES_SESSION_KEY = "gdrive_form_values";
 
 export interface GoogleDriveTokens {
@@ -35,10 +37,6 @@ type GoogleDriveAuthResponse = {
   auth_url?: string;
 };
 
-const env = import.meta.env;
-const isLocalhost =
-  window.location.hostname === "localhost" ||
-  window.location.hostname === "127.0.0.1";
 const GOOGLE_DRIVE_AUTH_PATH = "/api/v1/source/googledrive/authorize/";
 const GOOGLE_DRIVE_CALLBACK_PATH = "/api/v1/source/googledrive/callback";
 const GOOGLE_DRIVE_OAUTH_TOKENS_PATH =
@@ -46,11 +44,8 @@ const GOOGLE_DRIVE_OAUTH_TOKENS_PATH =
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, "");
 
-const configuredDjangoBase = env?.VITE_API_BASE_URL;
 const baseURL = stripTrailingSlash(
-  isLocalhost
-    ? "https://gcp.datasyncher.com"
-    : configuredDjangoBase || window.location.origin,
+  resolveApiOrigin() || window.location.origin,
 );
 const REDIRECT_URI = `${baseURL}${GOOGLE_DRIVE_CALLBACK_PATH}`;
 

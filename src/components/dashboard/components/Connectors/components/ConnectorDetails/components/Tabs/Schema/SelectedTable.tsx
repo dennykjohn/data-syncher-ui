@@ -256,163 +256,180 @@ const SelectedTable = ({
           <Text>No Tables available</Text>
         </Flex>
       )}
-      {!isAssigningTables &&
-        selectedTables?.map((table: ConnectorSelectedTable, index: number) => {
-          const isEven = index % 2 === 0;
-          const rowBg = isEven ? "gray.100" : "white";
-          const { status } = table;
+      {!isAssigningTables && !!selectedTables?.length && (
+        <Box maxH="min(50vh, 480px)" overflowY="auto" w="full">
+          {selectedTables.map(
+            (table: ConnectorSelectedTable, index: number) => {
+              const isEven = index % 2 === 0;
+              const rowBg = isEven ? "gray.100" : "white";
+              const { status } = table;
 
-          const isThisTableRefreshing = refreshingTables.includes(table.table);
+              const isThisTableRefreshing = refreshingTables.includes(
+                table.table,
+              );
 
-          const isThisTableProcessing =
-            isThisTableRefreshing ||
-            getTableStatus(table.table) === "in_progress";
+              const isThisTableProcessing =
+                isThisTableRefreshing ||
+                getTableStatus(table.table) === "in_progress";
 
-          const isThisTableReloading =
-            reloadingTables?.some(
-              (t) => t.toLowerCase() === table.table.toLowerCase(),
-            ) ?? false;
+              const isThisTableReloading =
+                reloadingTables?.some(
+                  (t) => t.toLowerCase() === table.table.toLowerCase(),
+                ) ?? false;
 
-          const isReloadDisabled =
-            shouldLockAllReloads ||
-            isThisTableReloading ||
-            isThisTableProcessing ||
-            isReloadingSingleTable;
+              const isReloadDisabled =
+                shouldLockAllReloads ||
+                isThisTableReloading ||
+                isThisTableProcessing ||
+                isReloadingSingleTable;
 
-          const isRefreshDisabled =
-            shouldLockAllRefreshes ||
-            isThisTableReloading ||
-            isThisTableProcessing;
+              const isRefreshDisabled =
+                shouldLockAllRefreshes ||
+                isThisTableReloading ||
+                isThisTableProcessing;
 
-          const isLocked = isReloadDisabled || isRefreshDisabled;
+              const isLocked = isReloadDisabled || isRefreshDisabled;
 
-          return (
-            <Flex
-              key={table.table}
-              justifyContent="space-between"
-              backgroundColor={rowBg}
-              alignItems="center"
-              padding={2}
-              borderRadius={4}
-              draggable={!isLocked}
-              onDragStart={() => !isLocked && handleDragStart(table)}
-              onDragOver={handleDragOver}
-              onDrop={() => !isLocked && handleDrop(table)}
-            >
-              <Flex gap={2} alignItems="center" flex="1">
-                <Text fontSize="sm">{table.table}</Text>
-              </Flex>
-              <Flex gap={3} alignItems="center">
-                <Flex justifyContent="center" minW="40px">
-                  {(() => {
-                    // Logic to persist "Green Tick" (completed) during reload
-                    const savedStatus = lastKnownStatus[table.table];
-                    const effectiveStatus =
-                      isThisTableReloading && savedStatus === "completed"
-                        ? "completed"
-                        : status;
+              return (
+                <Flex
+                  key={table.table}
+                  justifyContent="space-between"
+                  backgroundColor={rowBg}
+                  alignItems="center"
+                  padding={2}
+                  borderRadius={4}
+                  draggable={!isLocked}
+                  onDragStart={() => !isLocked && handleDragStart(table)}
+                  onDragOver={handleDragOver}
+                  onDrop={() => !isLocked && handleDrop(table)}
+                >
+                  <Flex gap={2} alignItems="center" flex="1">
+                    <Text fontSize="sm">{table.table}</Text>
+                  </Flex>
+                  <Flex gap={3} alignItems="center">
+                    <Flex justifyContent="center" minW="40px">
+                      {(() => {
+                        // Logic to persist "Green Tick" (completed) during reload
+                        const savedStatus = lastKnownStatus[table.table];
+                        const effectiveStatus =
+                          isThisTableReloading && savedStatus === "completed"
+                            ? "completed"
+                            : status;
 
-                    const shouldShow = !(
-                      isThisTableReloading && effectiveStatus !== "completed"
-                    );
-
-                    if (!shouldShow) return null;
-
-                    return (
-                      <>
-                        {effectiveStatus === "in_progress" && (
-                          <Image src={SandtimeIcon} />
-                        )}
-                        {effectiveStatus === "completed" && (
-                          <Image src={CheckIcon} />
-                        )}
-                        {effectiveStatus === "failed" && (
-                          <Image src={ErrorIcon} />
-                        )}
-                      </>
-                    );
-                  })()}
-                </Flex>
-                <Flex justifyContent="center" minW="40px">
-                  <Tooltip
-                    content={
-                      isRefreshDisabled
-                        ? "Another migration is currently in progress. Please wait until it completes."
-                        : ""
-                    }
-                    disabled={!isRefreshDisabled}
-                  >
-                    <Box
-                      color={isRefreshDisabled ? "gray.400" : "inherit"}
-                      opacity={isRefreshDisabled ? 0.5 : 1}
-                      filter={isRefreshDisabled ? "blur(0.3px)" : "none"}
-                      _hover={{
-                        color: isRefreshDisabled ? "gray.400" : "brand.500",
-                        cursor: isRefreshDisabled ? "not-allowed" : "pointer",
-                      }}
-                      p={1}
-                      borderRadius="sm"
-                      onClick={() => {
-                        if (isRefreshDisabled) {
-                          toaster.warning({
-                            title: "Operation in progress",
-                            description:
-                              "Another migration is currently in progress. Please wait until it completes.",
-                          });
-                          return;
-                        }
-
-                        delete hasSeenInProgressRef.current[table.table];
-
-                        setRefreshingTables((prev) => [...prev, table.table]);
-                        refreshTimestamps.current[table.table] = Date.now();
-                        refreshDeltaTable(
-                          {
-                            connection_id: context.connection_id,
-                            table_name: table.table,
-                          },
-                          {
-                            onSuccess: () => {},
-                            onError: () => {
-                              setRefreshingTables((prev) =>
-                                prev.filter((t) => t !== table.table),
-                              );
-                            },
-                          },
+                        const shouldShow = !(
+                          isThisTableReloading &&
+                          effectiveStatus !== "completed"
                         );
-                      }}
-                      style={{
-                        cursor: isRefreshDisabled ? "not-allowed" : "pointer",
-                      }}
-                    >
-                      <SlRefresh
-                        className={
-                          isThisTableProcessing && !isThisTableReloading
-                            ? "spin-animation"
+
+                        if (!shouldShow) return null;
+
+                        return (
+                          <>
+                            {effectiveStatus === "in_progress" && (
+                              <Image src={SandtimeIcon} />
+                            )}
+                            {effectiveStatus === "completed" && (
+                              <Image src={CheckIcon} />
+                            )}
+                            {effectiveStatus === "failed" && (
+                              <Image src={ErrorIcon} />
+                            )}
+                          </>
+                        );
+                      })()}
+                    </Flex>
+                    <Flex justifyContent="center" minW="40px">
+                      <Tooltip
+                        content={
+                          isRefreshDisabled
+                            ? "Another migration is currently in progress. Please wait until it completes."
                             : ""
                         }
-                      />
-                    </Box>
-                  </Tooltip>
+                        disabled={!isRefreshDisabled}
+                      >
+                        <Box
+                          color={isRefreshDisabled ? "gray.400" : "inherit"}
+                          opacity={isRefreshDisabled ? 0.5 : 1}
+                          filter={isRefreshDisabled ? "blur(0.3px)" : "none"}
+                          _hover={{
+                            color: isRefreshDisabled ? "gray.400" : "brand.500",
+                            cursor: isRefreshDisabled
+                              ? "not-allowed"
+                              : "pointer",
+                          }}
+                          p={1}
+                          borderRadius="sm"
+                          onClick={() => {
+                            if (isRefreshDisabled) {
+                              toaster.warning({
+                                title: "Operation in progress",
+                                description:
+                                  "Another migration is currently in progress. Please wait until it completes.",
+                              });
+                              return;
+                            }
+
+                            delete hasSeenInProgressRef.current[table.table];
+
+                            setRefreshingTables((prev) => [
+                              ...prev,
+                              table.table,
+                            ]);
+                            refreshTimestamps.current[table.table] = Date.now();
+                            refreshDeltaTable(
+                              {
+                                connection_id: context.connection_id,
+                                table_name: table.table,
+                              },
+                              {
+                                onSuccess: () => {},
+                                onError: () => {
+                                  setRefreshingTables((prev) =>
+                                    prev.filter((t) => t !== table.table),
+                                  );
+                                },
+                              },
+                            );
+                          }}
+                          style={{
+                            cursor: isRefreshDisabled
+                              ? "not-allowed"
+                              : "pointer",
+                          }}
+                        >
+                          <SlRefresh
+                            className={
+                              isThisTableProcessing && !isThisTableReloading
+                                ? "spin-animation"
+                                : ""
+                            }
+                          />
+                        </Box>
+                      </Tooltip>
+                    </Flex>
+                    <Flex justifyContent="center" minW="40px">
+                      <Box
+                        _hover={{
+                          color: isLocked ? "gray.400" : "brand.500",
+                          backgroundColor: isLocked
+                            ? "transparent"
+                            : "gray.300",
+                        }}
+                        p={1}
+                        borderRadius="sm"
+                        cursor={isLocked ? "not-allowed" : "grab"}
+                        color={isLocked ? "gray.300" : "inherit"}
+                      >
+                        <RxDragHandleDots2 />
+                      </Box>
+                    </Flex>
+                  </Flex>
                 </Flex>
-                <Flex justifyContent="center" minW="40px">
-                  <Box
-                    _hover={{
-                      color: isLocked ? "gray.400" : "brand.500",
-                      backgroundColor: isLocked ? "transparent" : "gray.300",
-                    }}
-                    p={1}
-                    borderRadius="sm"
-                    cursor={isLocked ? "not-allowed" : "grab"}
-                    color={isLocked ? "gray.300" : "inherit"}
-                  >
-                    <RxDragHandleDots2 />
-                  </Box>
-                </Flex>
-              </Flex>
-            </Flex>
-          );
-        })}
+              );
+            },
+          )}
+        </Box>
+      )}
     </Flex>
   );
 };

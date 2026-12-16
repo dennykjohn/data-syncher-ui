@@ -76,13 +76,12 @@ const FileExportTransformModal = lazy(
 const normalizeConnectorSourceName = (name?: string | null) =>
   (name ?? "").toLowerCase().replace(/[\s\-.]/g, "");
 
-/** Shared action-column grid for header + rows (keeps Select/All on one line with icons). */
-const SCHEMA_ACTION_GRID_WITH_ROUTINE =
-  "40px 40px 40px 40px minmax(4.75rem, max-content)";
-const SCHEMA_ACTION_GRID = "40px 40px 40px minmax(4.75rem, max-content)";
+/** Equal tracks so header labels and row icons share the same centers. */
+const SCHEMA_ACTION_GRID_WITH_ROUTINE = "repeat(5, minmax(3.5rem, 1fr))";
+const SCHEMA_ACTION_GRID = "repeat(4, minmax(3.5rem, 1fr))";
 /** Fixed width so header labels line up with row icons when table names are long. */
-const SCHEMA_ACTION_AREA_WIDTH_WITH_ROUTINE = "20.75rem";
-const SCHEMA_ACTION_AREA_WIDTH = "16.75rem";
+const SCHEMA_ACTION_AREA_WIDTH_WITH_ROUTINE = "22rem";
+const SCHEMA_ACTION_AREA_WIDTH = "17.5rem";
 
 const schemaTableRowTemplateColumns = (withRoutine: boolean) =>
   `24px minmax(0, 1fr) ${
@@ -90,6 +89,12 @@ const schemaTableRowTemplateColumns = (withRoutine: boolean) =>
       ? SCHEMA_ACTION_AREA_WIDTH_WITH_ROUTINE
       : SCHEMA_ACTION_AREA_WIDTH
   }`;
+
+/** Keep header + rows on the same horizontal inset (incl. batch accent border). */
+const SCHEMA_ROW_INSET_PROPS = {
+  px: 2,
+  borderLeftWidth: "3px",
+} as const;
 
 interface TableRowProps {
   item: ConnectorTable;
@@ -185,9 +190,9 @@ const TableRow = ({
       key={table}
       backgroundColor={rowBg}
       direction="column"
-      padding={2}
+      py={2}
+      {...SCHEMA_ROW_INSET_PROPS}
       borderRadius={4}
-      borderLeftWidth={inBatch ? 3 : 0}
       borderLeftColor={inBatch ? "brand.500" : "transparent"}
     >
       <Grid
@@ -272,14 +277,14 @@ const TableRow = ({
               ? SCHEMA_ACTION_GRID_WITH_ROUTINE
               : SCHEMA_ACTION_GRID
           }
-          gap={6}
+          gap={2}
           alignItems="center"
           justifyItems="center"
           w="100%"
           flexShrink={0}
         >
           {showRoutineAction && (
-            <Box>
+            <Flex justify="center" align="center" w="100%">
               <Tooltip content="Python routine">
                 <IconButton
                   size="xs"
@@ -295,15 +300,15 @@ const TableRow = ({
                   <TbTransform />
                 </IconButton>
               </Tooltip>
-            </Box>
+            </Flex>
           )}
-          <Box>
+          <Flex justify="center" align="center" w="100%" minH="24px">
             {item.is_delta && (
               <TbDelta color="#2563EB" size={18} title="Delta Table" />
             )}
-          </Box>
+          </Flex>
 
-          <Box>
+          <Flex justify="center" align="center" w="100%">
             <Tooltip
               content={
                 isRefreshButtonDisabled
@@ -341,9 +346,9 @@ const TableRow = ({
                 )}
               </Box>
             </Tooltip>
-          </Box>
+          </Flex>
 
-          <Box>
+          <Flex justify="center" align="center" w="100%">
             <Tooltip
               content={
                 isReloadButtonDisabled
@@ -383,9 +388,9 @@ const TableRow = ({
                 )}
               </Box>
             </Tooltip>
-          </Box>
+          </Flex>
 
-          <Box>
+          <Flex justify="center" align="center" w="100%">
             <Tooltip
               content={
                 selectionLocked
@@ -411,7 +416,7 @@ const TableRow = ({
                 </Checkbox.Root>
               </Box>
             </Tooltip>
-          </Box>
+          </Flex>
         </Grid>
       </Grid>
     </Flex>
@@ -456,6 +461,17 @@ const BatchSchema = () => {
 
   const tableToBatchName = useMemo<Map<string, string>>(() => {
     const map = new Map<string, string>();
+    const assignments = batchesData?.table_assignments;
+    if (assignments?.length) {
+      assignments.forEach((row) => {
+        const name = row?.table_name;
+        if (typeof name === "string" && name.length > 0) {
+          map.set(name.toLowerCase(), row.batch_name);
+        }
+      });
+      return map;
+    }
+    // Fallback for older API responses that still nest tables on list.
     batchesData?.batches?.forEach((b) => {
       b.tables?.forEach((t) => {
         const name = t?.table_name;
@@ -1048,6 +1064,9 @@ const BatchSchema = () => {
             columnGap={2}
             mb={3}
             flexShrink={0}
+            py={0}
+            {...SCHEMA_ROW_INSET_PROPS}
+            borderLeftColor="transparent"
             pr={1}
             css={{ scrollbarGutter: "stable" }}
           >
@@ -1061,24 +1080,48 @@ const BatchSchema = () => {
                   ? SCHEMA_ACTION_GRID_WITH_ROUTINE
                   : SCHEMA_ACTION_GRID
               }
-              gap={6}
+              gap={2}
               alignItems="center"
               justifyItems="center"
               w="100%"
               flexShrink={0}
             >
               {isNetSuiteSource && (
-                <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
+                <Text
+                  fontSize="sm"
+                  fontWeight="semibold"
+                  whiteSpace="nowrap"
+                  textAlign="center"
+                  w="100%"
+                >
                   Routine
                 </Text>
               )}
-              <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
+              <Text
+                fontSize="sm"
+                fontWeight="semibold"
+                whiteSpace="nowrap"
+                textAlign="center"
+                w="100%"
+              >
                 Delta
               </Text>
-              <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
+              <Text
+                fontSize="sm"
+                fontWeight="semibold"
+                whiteSpace="nowrap"
+                textAlign="center"
+                w="100%"
+              >
                 Refresh
               </Text>
-              <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">
+              <Text
+                fontSize="sm"
+                fontWeight="semibold"
+                whiteSpace="nowrap"
+                textAlign="center"
+                w="100%"
+              >
                 Reload
               </Text>
               <Flex
@@ -1087,15 +1130,8 @@ const BatchSchema = () => {
                 gap={0.5}
                 flexWrap="nowrap"
                 whiteSpace="nowrap"
+                w="100%"
               >
-                <Text
-                  fontSize="sm"
-                  fontWeight="semibold"
-                  lineHeight="1.25"
-                  flexShrink={0}
-                >
-                  Select
-                </Text>
                 <Menu.Root>
                   <Menu.Trigger asChild>
                     <Button
@@ -1110,7 +1146,7 @@ const BatchSchema = () => {
                       lineHeight="1.25"
                       flexShrink={0}
                     >
-                      All
+                      Select All
                     </Button>
                   </Menu.Trigger>
                   <Portal>

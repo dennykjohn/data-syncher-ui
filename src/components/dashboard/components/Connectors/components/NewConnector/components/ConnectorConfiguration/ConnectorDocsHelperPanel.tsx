@@ -14,16 +14,16 @@ import {
 import { FiExternalLink, FiFileText, FiHome, FiLink } from "react-icons/fi";
 
 import { toaster } from "@/components/ui/toaster";
+import { resolveApiOrigin } from "@/lib/api-origin";
 
-/** Same host as the SPA so batch (gcp.datasyncher.com) and QA each hit their own docs pod. */
+/** Same host as the SPA so each cluster hits its own docs ingress. */
 const resolveDocsOrigin = () => {
+  const fromEnv = resolveApiOrigin();
+  if (fromEnv) return fromEnv;
   if (typeof window !== "undefined" && window.location?.origin) {
     return window.location.origin.replace(/\/$/, "");
   }
-  const fromEnv = (import.meta.env.VITE_API_ORIGIN as string | undefined)
-    ?.trim()
-    .replace(/\/$/, "");
-  return fromEnv || "https://gcp.datasyncher.com";
+  return "";
 };
 
 const docsAbsoluteUrl = (pathOrUrl: string) => {

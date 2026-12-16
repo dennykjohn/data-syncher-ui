@@ -313,32 +313,52 @@ const MultipleMapping: React.FC<MultipleMappingProps> = ({
         tableName: string;
       }[] = [];
 
-      batchesData.batches.forEach((batch) => {
-        batch.tables?.forEach((bt) => {
-          const btName = bt.table_name?.toLowerCase();
+      const pushAffected = (
+        batchId: number,
+        batchName: string,
+        tableName: string,
+      ) => {
+        const btName = tableName.toLowerCase();
+        if (
+          !affectedBatchItems.some(
+            (item) =>
+              item.batchId === batchId &&
+              item.tableName.toLowerCase() === btName,
+          )
+        ) {
+          affectedBatchItems.push({ batchId, batchName, tableName });
+        }
+      };
+
+      const assignments = batchesData.table_assignments ?? [];
+      if (assignments.length > 0) {
+        assignments.forEach((row) => {
+          const btName = row.table_name?.toLowerCase();
           const isMatch =
             (initialTableName &&
               btName === initialTableName.toLowerCase() &&
               isTableNameChanged) ||
             removedFiles.some((rf) => rf.toLowerCase() === btName);
-
-          if (isMatch) {
-            if (
-              !affectedBatchItems.some(
-                (item) =>
-                  item.batchId === batch.id &&
-                  item.tableName.toLowerCase() === btName,
-              )
-            ) {
-              affectedBatchItems.push({
-                batchId: batch.id,
-                batchName: batch.name,
-                tableName: bt.table_name,
-              });
-            }
+          if (isMatch && row.table_name) {
+            pushAffected(row.batch_id, row.batch_name, row.table_name);
           }
         });
-      });
+      } else {
+        batchesData.batches.forEach((batch) => {
+          batch.tables?.forEach((bt) => {
+            const btName = bt.table_name?.toLowerCase();
+            const isMatch =
+              (initialTableName &&
+                btName === initialTableName.toLowerCase() &&
+                isTableNameChanged) ||
+              removedFiles.some((rf) => rf.toLowerCase() === btName);
+
+            if (isMatch && bt.table_name) {
+              pushAffected(batch.id, batch.name, bt.table_name);
+            }
+          });
+        });
+      }
 
       if (affectedBatchItems.length > 0) {
         setPendingSaveData(saveData);

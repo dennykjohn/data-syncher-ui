@@ -19,8 +19,7 @@ const useUpdateSchemaStatus = (connectionId: number, enabled: boolean) => {
     queryFn: () => checkSchemaStatus(connectionId),
     enabled: !!connectionId && enabled,
     refetchInterval: false,
-    staleTime: 0,
-    refetchOnMount: true,
+    staleTime: 30_000,
   });
 
   return { ...query, status: query.data };

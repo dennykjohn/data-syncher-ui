@@ -480,7 +480,7 @@ export function pipelineRunQueryKey(
 export function usePipelineRun(
   pipelineId: number | null,
   runId: number | null,
-  _options?: { wsConnected?: boolean },
+  options?: { wsConnected?: boolean },
 ) {
   return useQuery<PipelineRunDetail>({
     queryKey: pipelineRunQueryKey(pipelineId ?? 0, runId),
@@ -491,6 +491,12 @@ export function usePipelineRun(
       const status = query.state.data
         ? resolvePipelineRunStatus(query.state.data)
         : undefined;
+      if (options?.wsConnected && status) {
+        const s = status.toLowerCase();
+        if (s === "running" || s === "in_progress" || s === "revoking") {
+          return false;
+        }
+      }
       const live = pipelineRunRefetchInterval(status);
       if (live) return live;
       // After the run ends, poll briefly so nested migration_status catches up

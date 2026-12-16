@@ -109,6 +109,9 @@ const Overview = () => {
           ? context.connection_id
           : undefined,
       logId: logIdToFetch,
+      liveUpdatesViaWebSocket:
+        !!migrationIdToFetch &&
+        migrationIdsForWS.includes(Number(migrationIdToFetch)),
     });
 
   // Reset selected log when switching connectors to avoid stale details.

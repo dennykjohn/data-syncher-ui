@@ -23,7 +23,9 @@ const envApiOrigin = import.meta.env.VITE_API_ORIGIN as string | undefined;
 function resolveApiBase(): string {
   const trimmed = envApiOrigin?.replace(/\/$/, "").trim();
   if (!trimmed) {
-    return "https://gcp.datasyncher.com";
+    return typeof window !== "undefined"
+      ? window.location.origin.replace(/\/$/, "")
+      : "https://gcp.datasyncher.com";
   }
 
   if (typeof window === "undefined") {
@@ -50,9 +52,6 @@ function resolveApiBase(): string {
   return trimmed;
 }
 
-/**
- * Use the configured API origin, falling back to the shared GCP backend.
- */
 function getAxiosBaseURL(): string {
   const apiBase = resolveApiBase();
   return apiBase ? `${apiBase}/api/v1/` : "/api/v1/";

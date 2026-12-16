@@ -35,7 +35,7 @@ export function useUpdateDestination({ id }: { id: string }) {
     mutationFn: (payload) => updateDestination(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["destinations", "allUserCreatedDestinationList"],
+        queryKey: ["allUserCreatedDestinationList"],
       });
     },
   });

@@ -14,7 +14,7 @@ const useDeleteDestination = ({ destinationId }: { destinationId: number }) => {
     mutationFn: () => deleteDestination(destinationId),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["destinations", "allUserCreatedDestinationList"],
+        queryKey: ["allUserCreatedDestinationList"],
       });
       queryClient.invalidateQueries({
         queryKey: ["destination", destinationId],

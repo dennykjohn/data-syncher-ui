@@ -31,7 +31,33 @@ const fetchBatches = async (
   return {
     batches: data?.batches ?? [],
     unassigned_tables: data?.unassigned_tables ?? [],
+    table_assignments: data?.table_assignments ?? [],
   };
+};
+
+const invalidateBatchCaches = (
+  queryClient: ReturnType<typeof useQueryClient>,
+  connectionId: number,
+  batchId?: number,
+) => {
+  queryClient.invalidateQueries({
+    queryKey: batchesQueryKey(connectionId),
+  });
+  if (typeof batchId === "number") {
+    queryClient.invalidateQueries({
+      queryKey: batchDetailQueryKey(connectionId, batchId),
+    });
+  } else {
+    queryClient.invalidateQueries({
+      queryKey: ["batchDetail", connectionId],
+    });
+  }
+  queryClient.invalidateQueries({
+    queryKey: ["ConnectorTable", connectionId],
+  });
+  queryClient.invalidateQueries({
+    queryKey: ["ReverseSchema", connectionId],
+  });
 };
 
 export function useFetchBatches(connectionId: number, enabled: boolean = true) {
@@ -75,15 +101,7 @@ export function useCreateBatch(connectionId: number) {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: batchesQueryKey(connectionId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ConnectorTable", connectionId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ReverseSchema", connectionId],
-      });
+      invalidateBatchCaches(queryClient, connectionId);
     },
   });
 }
@@ -104,16 +122,8 @@ export function useUpdateBatch(connectionId: number) {
         ServerRoutes.connector.batches.detail(connectionId, batchId),
         payload,
       ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: batchesQueryKey(connectionId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ConnectorTable", connectionId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ReverseSchema", connectionId],
-      });
+    onSuccess: (_data, { batchId }) => {
+      invalidateBatchCaches(queryClient, connectionId, batchId);
       queryClient.invalidateQueries({
         queryKey: pipelinesQueryKey,
       });
@@ -130,16 +140,8 @@ export function useDeleteBatch(connectionId: number) {
       AxiosInstance.delete(
         ServerRoutes.connector.batches.detail(connectionId, batchId),
       ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: batchesQueryKey(connectionId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ConnectorTable", connectionId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ReverseSchema", connectionId],
-      });
+    onSuccess: (_data, batchId) => {
+      invalidateBatchCaches(queryClient, connectionId, batchId);
     },
   });
 }
@@ -160,16 +162,8 @@ export function useAddTablesToBatch(connectionId: number) {
         ServerRoutes.connector.batches.assignTables(connectionId, batchId),
         payload,
       ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: batchesQueryKey(connectionId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ConnectorTable", connectionId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ReverseSchema", connectionId],
-      });
+    onSuccess: (_data, { batchId }) => {
+      invalidateBatchCaches(queryClient, connectionId, batchId);
     },
   });
 }
@@ -193,16 +187,8 @@ export function useRemoveTableFromBatch(connectionId: number) {
           tableName,
         ),
       ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: batchesQueryKey(connectionId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ConnectorTable", connectionId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["ReverseSchema", connectionId],
-      });
+    onSuccess: (_data, { batchId }) => {
+      invalidateBatchCaches(queryClient, connectionId, batchId);
     },
   });
 }

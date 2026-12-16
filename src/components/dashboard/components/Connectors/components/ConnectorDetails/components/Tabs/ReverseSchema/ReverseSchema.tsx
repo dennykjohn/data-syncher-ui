@@ -160,6 +160,16 @@ const ReverseSchema = () => {
 
   const tableToBatchName = useMemo<Map<string, string>>(() => {
     const map = new Map<string, string>();
+    const assignments = batchesData?.table_assignments;
+    if (assignments?.length) {
+      assignments.forEach((row) => {
+        const name = row?.table_name;
+        if (typeof name === "string" && name.length > 0) {
+          map.set(name.toLowerCase(), row.batch_name);
+        }
+      });
+      return map;
+    }
     batchesData?.batches?.forEach((b) => {
       b.tables?.forEach((t) => {
         const name = t?.table_name;

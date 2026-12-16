@@ -777,7 +777,8 @@ export interface MigrationBatch {
   schedule_config?: BatchScheduleConfig;
   sync_start_date: string | null;
   status: BatchStatus;
-  tables: BatchTable[];
+  /** Present on detail; list responses may omit or return []. */
+  tables?: BatchTable[];
   table_count: number;
   readable_time_frequency?: string;
   next_sync_time?: string | null;
@@ -794,9 +795,17 @@ export interface UnassignedTable {
   mapped_destination?: string;
 }
 
+/** Lightweight membership from GET /batches/ (no last_synced). */
+export interface BatchTableAssignment {
+  table_name: string;
+  batch_id: number;
+  batch_name: string;
+}
+
 export interface FetchBatchesResponse {
   batches: MigrationBatch[];
   unassigned_tables: UnassignedTable[];
+  table_assignments?: BatchTableAssignment[];
 }
 
 export interface CreateBatchPayload {

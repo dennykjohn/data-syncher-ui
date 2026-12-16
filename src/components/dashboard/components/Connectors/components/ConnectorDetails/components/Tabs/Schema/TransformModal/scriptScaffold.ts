@@ -398,6 +398,52 @@ export function inputSchemaFields(
   return schemaFieldsFromMappingRows("source", rows, mapping, sapColumns);
 }
 
+/** SAP columns available on ``__source_df`` (mapped + unmapped catalog sources). */
+export function routineInputSchemaFields(
+  rows: { source: string | null; target: string }[],
+  mapping: Record<string, unknown> | null,
+  sapColumns: {
+    name: string;
+    type?: string;
+    length?: number;
+    decimals?: number;
+  }[],
+): ScriptSchemaField[] {
+  const mapped = schemaFieldsFromMappingRows(
+    "source",
+    rows,
+    mapping,
+    sapColumns,
+  );
+  const seen = new Set(mapped.map((field) => field.name.toUpperCase()));
+  const catalogNames = mapping
+    ? mappingFieldNames(mapping, "source")
+    : sapColumns.map((column) => column.name);
+  const jsonMeta = jsonFieldMetaByName(mapping, "source");
+  const sapByName = new Map(
+    sapColumns.map((column) => [column.name.toUpperCase(), column]),
+  );
+  const extras: ScriptSchemaField[] = [];
+  for (const name of catalogNames) {
+    const trimmed = name.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    extras.push({
+      name: trimmed,
+      dtype: schemaFieldPandasDtype(
+        "source",
+        trimmed,
+        { source: trimmed, target: "" },
+        jsonMeta,
+        sapByName,
+      ),
+    });
+  }
+  return [...mapped, ...extras];
+}
+
 /** Columns returned from transform (effective target mapping from JSON + step 1). */
 export function outputSchemaFields(
   rows: { source: string | null; target: string }[],

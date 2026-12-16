@@ -1895,12 +1895,17 @@ const Scheduling = () => {
         validationSnapshot.result.valid) ||
       validationStale);
 
-  usePipelineRunWS(selectedPipelineId, activeRunId);
+  const pipelineRunWsConnected = usePipelineRunWS(
+    selectedPipelineId,
+    activeRunId,
+  );
   const {
     data: pipelineRun,
     isPending: isPipelineRunPending,
     isFetching: isPipelineRunFetching,
-  } = usePipelineRun(selectedPipelineId, activeRunId);
+  } = usePipelineRun(selectedPipelineId, activeRunId, {
+    wsConnected: pipelineRunWsConnected,
+  });
   const { data: pipelineRunsData } = usePipelineRuns(selectedPipelineId);
   const pipelineRuns = pipelineRunsData?.runs ?? [];
   // Show spinner while the selected run's detail is missing / mismatched �
@@ -3077,7 +3082,7 @@ const Scheduling = () => {
                       Flow
                     </Tabs.Trigger>
                     <Tabs.Trigger value="logs" fontSize="sm" py={2} px={3}>
-                      Execution LogsP
+                      ExecutionLogs
                     </Tabs.Trigger>
                   </Tabs.List>
                 </Flex>

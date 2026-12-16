@@ -61,6 +61,7 @@ const PipelineNodeExecutionTab = ({
     {
       migrationId: migrationSessionId ?? undefined,
       connectionId: node.connection_id,
+      liveUpdatesViaWebSocket: !runTerminal && !!migrationSessionId,
     },
   );
 

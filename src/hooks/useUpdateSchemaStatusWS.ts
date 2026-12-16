@@ -69,12 +69,6 @@ export const useUpdateSchemaStatusWS = (connectionId: number | null) => {
                 });
               });
             }, 500);
-          } else {
-            // Even if in progress, invalidate to ensure UI sees the update
-            queryClient.invalidateQueries({
-              queryKey: ["SchemaStatus", connectionIdNum],
-              refetchType: "active",
-            });
           }
         }
       } catch (e) {

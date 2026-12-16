@@ -106,7 +106,7 @@ describe("DestinationTableField", () => {
     const banner = screen.getByTestId("destination-banner");
     expect(banner.style.position).toBe("sticky");
     fireEvent.click(
-      screen.getByRole("button", { name: "Copy destination table name" }),
+      screen.getByRole("button", { name: "Copy Destination Table Name" }),
     );
     expect(writeText).toHaveBeenCalledWith("CMFIGL04");
     expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
@@ -123,7 +123,7 @@ describe("DestinationTableField", () => {
       onEditChange,
     });
     expect(screen.getByText("Destination table name is invalid.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Destination table name"), {
+    fireEvent.change(screen.getByLabelText("Destination Table Name"), {
       target: { value: "OK_NAME" },
     });
     expect(onEditChange).toHaveBeenCalledWith("OK_NAME");

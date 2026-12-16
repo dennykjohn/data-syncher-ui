@@ -20,6 +20,7 @@ export type FieldConfig = {
   choices?: Array<{ value: string; display: string; description?: string }>;
   required: boolean;
   read_only?: boolean; // If true, field will be read-only in edit mode
+  default_value?: string;
   widget?: string | null;
 
   // Optional dynamic visibility (used by some destination schemas like SFTP)

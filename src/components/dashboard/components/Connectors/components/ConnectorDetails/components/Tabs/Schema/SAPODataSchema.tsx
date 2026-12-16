@@ -370,7 +370,7 @@ const EntityAccordion = ({
                   <LuFilter size={16} strokeWidth={2} />
                 </IconButton>
               </Tooltip>
-              <Tooltip content="Target Settings">
+              <Tooltip content="Target settings (initialisation / load method)">
                 <IconButton
                   size="xs"
                   variant="ghost"
@@ -545,6 +545,16 @@ const SAPODataSchema = () => {
 
   const tableToBatchName = useMemo<Map<string, string>>(() => {
     const map = new Map<string, string>();
+    const assignments = batchesData?.table_assignments;
+    if (assignments?.length) {
+      assignments.forEach((row) => {
+        const name = row?.table_name;
+        if (typeof name === "string" && name.length > 0) {
+          map.set(name.toLowerCase(), row.batch_name);
+        }
+      });
+      return map;
+    }
     batchesData?.batches?.forEach((b) => {
       b.tables?.forEach((t) => {
         const name = t?.table_name;
@@ -1154,33 +1164,35 @@ const SAPODataSchema = () => {
             </Flex>
           )}
 
-          {groupedServices.map((serviceGroup) => (
-            <ServiceAccordion
-              key={serviceGroup.serviceName}
-              serviceGroup={serviceGroup}
-              connectionId={context.connection_id}
-              selectedTables={selectedTables}
-              setSelectedTables={setSelectedTables}
-              userSelectedFields={userSelectedFields}
-              setUserSelectedFields={setUserSelectedFields}
-              setHasChanged={setHasChanged}
-              tableToBatchName={tableToBatchName}
-              isSaving={isSaving}
-              isAssigningTables={isAssigningTables}
-              onOpenSettings={(table) => {
-                setActiveTableForSettings(table);
-                setIsSettingsModalOpen(true);
-              }}
-              onOpenRowFilter={(table) => {
-                setActiveTableForFilter(table);
-                setIsFilterModalOpen(true);
-              }}
-              onOpenTransform={(table) => {
-                setActiveTableForTransform(table);
-                setIsTransformModalOpen(true);
-              }}
-            />
-          ))}
+          <Box maxH="min(60vh, 560px)" overflowY="auto" w="full">
+            {groupedServices.map((serviceGroup) => (
+              <ServiceAccordion
+                key={serviceGroup.serviceName}
+                serviceGroup={serviceGroup}
+                connectionId={context.connection_id}
+                selectedTables={selectedTables}
+                setSelectedTables={setSelectedTables}
+                userSelectedFields={userSelectedFields}
+                setUserSelectedFields={setUserSelectedFields}
+                setHasChanged={setHasChanged}
+                tableToBatchName={tableToBatchName}
+                isSaving={isSaving}
+                isAssigningTables={isAssigningTables}
+                onOpenSettings={(table) => {
+                  setActiveTableForSettings(table);
+                  setIsSettingsModalOpen(true);
+                }}
+                onOpenRowFilter={(table) => {
+                  setActiveTableForFilter(table);
+                  setIsFilterModalOpen(true);
+                }}
+                onOpenTransform={(table) => {
+                  setActiveTableForTransform(table);
+                  setIsTransformModalOpen(true);
+                }}
+              />
+            ))}
+          </Box>
         </Flex>
 
         <BatchGroupedPanel

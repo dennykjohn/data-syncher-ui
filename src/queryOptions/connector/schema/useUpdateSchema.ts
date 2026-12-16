@@ -21,16 +21,6 @@ const useUpdateSchema = ({ connectorId }: { connectorId: number }) => {
         is_in_progress: true,
         current_job: "Updating schema...",
       });
-      queryClient.invalidateQueries({
-        queryKey: ["ConnectorTable", connectorId],
-      });
-      queryClient.refetchQueries({
-        queryKey: ["ConnectorTable", connectorId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["SchemaStatus", connectorId],
-      });
-
       triggerUpdateSchemaStatus(connectorId);
     },
   });

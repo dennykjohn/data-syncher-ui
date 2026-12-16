@@ -33,10 +33,12 @@ const useFetchConnectorActivityDetails = ({
   migrationId,
   connectionId,
   logId,
+  liveUpdatesViaWebSocket = false,
 }: {
   migrationId?: number;
   connectionId?: number;
   logId?: number;
+  liveUpdatesViaWebSocket?: boolean;
 }) => {
   return useQuery({
     queryKey: ["connectorActivityDetails", migrationId, connectionId, logId],
@@ -50,7 +52,6 @@ const useFetchConnectorActivityDetails = ({
       return Promise.reject(new Error("Missing required parameters"));
     },
     enabled: (!!migrationId && !!connectionId) || (!!connectionId && !!logId),
-    refetchOnMount: "always",
     refetchOnWindowFocus: false,
     select: (data) => {
       if (!migrationId || !connectionId) return data;
@@ -58,6 +59,7 @@ const useFetchConnectorActivityDetails = ({
     },
     refetchInterval: (query) => {
       if (!migrationId) return false;
+      if (liveUpdatesViaWebSocket) return false;
 
       const status = (query.state.data?.overall_status || "")
         .trim()

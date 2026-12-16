@@ -45,7 +45,7 @@ export default function useTriggerDestination(destinationId: string) {
     mutationFn: (payload) => triggerDestination(destinationId, payload),
     onSuccess: (response: TestDestinationResponse) => {
       queryClient.invalidateQueries({
-        queryKey: ["destinations", "allUserCreatedDestinationList"],
+        queryKey: ["allUserCreatedDestinationList"],
       });
       return response;
     },

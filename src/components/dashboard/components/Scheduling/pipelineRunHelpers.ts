@@ -409,9 +409,9 @@ export function isLivePipelineRunStatus(
 }
 
 /** Fast poll while waiting for org flow capacity (queued→running). */
-export const PIPELINE_RUN_QUEUED_REFETCH_MS = 2_000;
+export const PIPELINE_RUN_QUEUED_REFETCH_MS = 10_000;
 /** Poll while running (table progress is not on pipeline-run WS). */
-export const PIPELINE_RUN_RUNNING_REFETCH_MS = 5_000;
+export const PIPELINE_RUN_RUNNING_REFETCH_MS = 15_000;
 /** Default when any pipeline may be live but run detail is not open. */
 export const PIPELINE_RUN_LIVE_REFETCH_MS = PIPELINE_RUN_QUEUED_REFETCH_MS;
 

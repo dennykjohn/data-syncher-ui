@@ -216,7 +216,7 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
   const initialValues = config.fields.reduce(
     (acc, field) => ({
       ...acc,
-      [field.name]: defaultValues?.[field.name] ?? "",
+      [field.name]: defaultValues?.[field.name] ?? field.default_value ?? "",
     }),
     { ...(defaultValues || {}) } as Record<string, string>,
   );

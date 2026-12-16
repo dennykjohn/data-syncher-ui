@@ -29,6 +29,18 @@ export default defineConfig({
         manualChunks(id) {
           const n = id.replace(/\\/g, "/");
           if (!n.includes("/node_modules/")) return;
+          if (n.includes("/@xyflow")) {
+            return "vendor-xyflow";
+          }
+          if (
+            n.includes("/@uiw/react-codemirror") ||
+            n.includes("/@codemirror/")
+          ) {
+            return "vendor-codemirror";
+          }
+          if (n.includes("/recharts") || n.includes("/@chakra-ui/charts")) {
+            return "vendor-charts";
+          }
           if (
             n.includes("/@chakra-ui/") ||
             n.includes("/@emotion/") ||
