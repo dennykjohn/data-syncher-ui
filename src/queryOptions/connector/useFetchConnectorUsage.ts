@@ -11,10 +11,15 @@ const fetchConnectorUsageById = async (id: number) => {
   return data;
 };
 
-export default function useFetchConnectorUsageById(id: number) {
+export default function useFetchConnectorUsageById(
+  id: number,
+  refetchInterval: number | false = false,
+) {
   return useQuery<ConnectorSyncStats>({
     queryKey: ["ConnectorUsage", id],
     queryFn: () => fetchConnectorUsageById(id),
     enabled: !!id,
+    refetchInterval,
+    placeholderData: (previous) => previous,
   });
 }
