@@ -1442,11 +1442,11 @@ const SnowflakeFileExportSchema = ({
                       >
                         <Grid
                           templateColumns="24px 1fr auto"
-                          alignItems="center"
+                          alignItems="start"
                           width="100%"
                           gap={2}
                         >
-                          <Box>
+                          <Box pt="2px">
                             <Box
                               onClick={(e) => {
                                 if (activeTableForCopy) return;
